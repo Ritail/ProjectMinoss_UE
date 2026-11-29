@@ -23,6 +23,10 @@ public class ProjectMinoss_UE : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput" });
 
+		// Gameplay Debugger (the ' key). Adds the module only where the debugger exists
+		// and defines WITH_GAMEPLAY_DEBUGGER to 1 or 0 accordingly.
+		SetupGameplayDebuggerSupport(Target);
+
 		// Uncomment if you are using Slate UI
 		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 

@@ -19,6 +19,8 @@
 #include "Perception/AISense_Sight.h"
 #include "Perception/AISense_Hearing.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 
 AEnemyAIController::AEnemyAIController()
 {
@@ -97,6 +99,7 @@ void AEnemyAIController::OnPossess(APawn* InPawn)
 
 void AEnemyAIController::OnUnPossess()
 {
+    CancelRageIntro();
     UnbindPawnDelegates();
     Super::OnUnPossess();
 }
@@ -344,6 +347,8 @@ void AEnemyAIController::HandleStatusAdded(FGameplayTag Tag, UObject* MyInstigat
 {
     if (Tag.MatchesTagExact(EnemyTags::Status_Stunned))
     {
+        // Stun wins over the rage roar: cut it short so the tree is no longer paused.
+        CancelRageIntro();
         if (UBehaviorTreeComponent* BT = GetBTComponent())
         {
             BT->StopTree(EBTStopMode::Safe);
@@ -370,6 +375,7 @@ void AEnemyAIController::HandleStatusAdded(FGameplayTag Tag, UObject* MyInstigat
     else if (Tag.MatchesTagExact(EnemyTags::Status_Rage))
     {
         RecalculateSightRange();
+        PlayRageIntro();
     }
     else if (Tag.MatchesTagExact(EnemyTags::Status_SoundOverload))
     {
@@ -494,6 +500,9 @@ void AEnemyAIController::ApplyRageIfThresholdMet()
 
 void AEnemyAIController::PrepareForReset()
 {
+    // 0. Cut any rage roar short, so the tree is not left paused.
+    CancelRageIntro();
+
     // 1. Stop the tree and movement.
     if (UBehaviorTreeComponent* BT = GetBTComponent())
     {
@@ -553,5 +562,81 @@ void AEnemyAIController::ResumeAfterReset()
         {
             BT->StartTree(*BehaviorTreeAsset);
         }
+    }
+}
+
+// --- Rage intro ---
+
+void AEnemyAIController::PlayRageIntro()
+{
+    if (bRageIntroActive) return;
+
+    AEnemyCharacter* Enemy = GetEnemyCharacter();
+    if (!Enemy || !Enemy->RageMontage) return;
+
+    // A stunned enemy has its tree stopped already: skip the roar.
+    if (UStatusEffectComponent* Status = Enemy->GetStatusComponent())
+    {
+        if (Status->HasStatus(EnemyTags::Status_Stunned)) return;
+    }
+
+    UAnimInstance* Anim = Enemy->GetMesh() ? Enemy->GetMesh()->GetAnimInstance() : nullptr;
+    if (!Anim) return;
+
+    // Freeze the brain (it keeps its place in the tree) and stop walking.
+    if (UBehaviorTreeComponent* BT = GetBTComponent())
+    {
+        BT->PauseLogic(TEXT("RageIntro"));
+    }
+    StopMovement();
+
+    if (Anim->Montage_Play(Enemy->RageMontage) <= 0.f)
+    {
+        // Montage could not start: no end event will come, so resume now.
+        if (UBehaviorTreeComponent* BT = GetBTComponent())
+        {
+            BT->ResumeLogic(TEXT("RageIntro"));
+        }
+        return;
+    }
+
+    bRageIntroActive = true;
+
+    // Per-montage end delegate: fires once for this play, then the engine clears it.
+    FOnMontageEnded EndDelegate;
+    EndDelegate.BindUObject(this, &AEnemyAIController::HandleRageIntroEnded);
+    Anim->Montage_SetEndDelegate(EndDelegate, Enemy->RageMontage);
+}
+
+void AEnemyAIController::HandleRageIntroEnded(UAnimMontage* /*Montage*/, bool /*bInterrupted*/)
+{
+    // CancelRageIntro clears the flag before stopping the montage,
+    // so a cancelled roar does not resume the tree twice.
+    if (!bRageIntroActive) return;
+    bRageIntroActive = false;
+
+    if (UBehaviorTreeComponent* BT = GetBTComponent())
+    {
+        BT->ResumeLogic(TEXT("RageIntro"));
+    }
+}
+
+void AEnemyAIController::CancelRageIntro()
+{
+    if (!bRageIntroActive) return;
+    bRageIntroActive = false;
+
+    if (AEnemyCharacter* Enemy = GetEnemyCharacter())
+    {
+        UAnimInstance* Anim = Enemy->GetMesh() ? Enemy->GetMesh()->GetAnimInstance() : nullptr;
+        if (Anim && Enemy->RageMontage)
+        {
+            Anim->Montage_Stop(0.2f, Enemy->RageMontage);
+        }
+    }
+
+    if (UBehaviorTreeComponent* BT = GetBTComponent())
+    {
+        BT->ResumeLogic(TEXT("RageIntro"));
     }
 }

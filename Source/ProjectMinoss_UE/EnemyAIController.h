@@ -13,6 +13,7 @@ class UBlackboardData;
 class UBehaviorTreeComponent;
 class AEnemyCharacter;
 class UNoiseQueueComponent;
+class UAnimMontage;
 
 UCLASS()
 class PROJECTMINOSS_UE_API AEnemyAIController : public AAIController
@@ -85,6 +86,20 @@ class PROJECTMINOSS_UE_API AEnemyAIController : public AAIController
 	void UnbindPawnDelegates();
 
 	UBehaviorTreeComponent* GetBTComponent() const;
+
+	// --- Rage intro (one-shot montage when Rage is applied) ---
+
+	/** True while the rage montage plays and the behaviour tree is paused for it. */
+	bool bRageIntroActive = false;
+
+	/** Pauses the tree, stops movement and plays the character's RageMontage. */
+	void PlayRageIntro();
+
+	/** Stops the rage montage early and resumes the tree. Safe to call any time. */
+	void CancelRageIntro();
+
+	/** Montage end callback: resumes the tree where it left off. */
+	void HandleRageIntroEnded(UAnimMontage* Montage, bool bInterrupted);
 
 	UFUNCTION()
 	void HandleTargetPerceptionUpdated(AActor* Actor, FAIStimulus Stimulus);

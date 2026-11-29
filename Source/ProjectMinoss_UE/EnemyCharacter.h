@@ -9,6 +9,7 @@
 
 class UStatusEffectComponent;
 class UPatrolRouteComponent;
+class UAnimMontage;
 struct FGameplayTag;
 
 UCLASS()
@@ -37,6 +38,14 @@ class PROJECTMINOSS_UE_API AEnemyCharacter : public ACharacter
 
 	UFUNCTION(BlueprintPure, Category="Enemy")
 	FVector GetHomeLocation() const { return HomeLocation; }
+
+	/**
+	 * One-shot montage played when Rage is first applied (e.g. a roar).
+	 * The controller pauses the behaviour tree and movement while it plays.
+	 * Must use a slot that exists in the AnimGraph (DefaultSlot). Leave empty to skip.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Enemy|Animation")
+	TObjectPtr<UAnimMontage> RageMontage;
 
 	/** Called by the controller after RunBehaviorTree to bootstrap the character side. */
 	void OnAIPossessed(class AAIController* AIC);
