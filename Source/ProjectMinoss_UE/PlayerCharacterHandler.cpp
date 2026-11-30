@@ -75,6 +75,15 @@ void APlayerCharacterHandler::Tick(float DeltaTime)
 		
 		PhysicsHandle->SetTargetLocationAndRotation(HandTrans.GetLocation(),HandTrans.Rotator());
 	}
+
+	if (SpringArm)
+	{
+		FVector Offset = SpringArm->TargetOffset;
+		Offset.Z = FMath::IsNearlyZero(Offset.Z, 0.1f)
+		   ? 0.f
+		   : FMath::FInterpTo(Offset.Z, 0.f, DeltaTime, CrouchCameraInterpSpeed);
+		SpringArm->TargetOffset = Offset;
+	}
 }
 
 // Called to bind functionality to input
@@ -174,12 +183,32 @@ void APlayerCharacterHandler::PlayerCrouch(const FInputActionValue& Value)
 	{
 		if (crouch)
 		{
-			Crouch(true);
+			Crouch();
 		}
 		else
 		{
-			UnCrouch(true);
+			UnCrouch();
 		}
+	}
+}
+
+void APlayerCharacterHandler::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+
+	if (SpringArm)
+	{
+		SpringArm->TargetOffset.Z += ScaledHalfHeightAdjust;
+	}
+}
+
+void APlayerCharacterHandler::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	
+	if (SpringArm)
+	{
+		SpringArm->TargetOffset.Z -= ScaledHalfHeightAdjust;
 	}
 }
 

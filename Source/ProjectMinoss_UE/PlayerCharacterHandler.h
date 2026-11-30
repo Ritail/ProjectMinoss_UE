@@ -22,6 +22,9 @@ class PROJECTMINOSS_UE_API APlayerCharacterHandler : public ACharacter
 public:
 	// Sets default values for this character's properties
 	APlayerCharacterHandler();
+	
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
 protected:
 	// Called when the game starts or when spawned
@@ -42,6 +45,10 @@ protected:
 	// Objets posés qui ignorent encore le Pawn
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> PendingRestore;
 	FTimerHandle RestoreTimer;
+	
+	// Plus la valeur est basse, plus la transition est lente
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crouch")
+	float CrouchCameraInterpSpeed = 8.f;
 
 public:	
 	// Called every frame

@@ -22,7 +22,9 @@ class PROJECTMINOSS_UE_API APlayerControllerHandler : public APlayerController
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
-	void PauseSetup();
+	// Pas de corps en C++ : il est implémenté dans le graph Blueprint
+	UFUNCTION(BlueprintImplementableEvent, Category="Pause")
+	void OnPauseChanged(bool bIsPaused);
 	
 	// Le même pour tous les joueurs : réglé une fois dans le Blueprint
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
@@ -35,6 +37,8 @@ protected:
 	TObjectPtr<UInputAction> PauseAction;
 public:
 	APlayerControllerHandler();
+	UFUNCTION(BlueprintCallable,Category= "Pause")
+	void PauseSetup();
 	
 private: 
 	UFUNCTION()
