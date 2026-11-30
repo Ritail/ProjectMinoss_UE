@@ -284,16 +284,54 @@ void APlayerCharacterHandler::Grab()
 
 void APlayerCharacterHandler::Release()
 {
+	// UPrimitiveComponent* Held = PhysicsHandle->GetGrabbedComponent();
+	// if (!Held)
+	// {
+	// 	return;
+	// }
+	// PhysicsHandle->ReleaseComponent();
+	//
+	// Held->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	// Held->SetCollisionResponseToChannel(ECC_Interaction, ECR_Block);
+	// Held->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
+	
 	UPrimitiveComponent* Held = PhysicsHandle->GetGrabbedComponent();
 	if (!Held)
 	{
 		return;
 	}
 	PhysicsHandle->ReleaseComponent();
-	
-	Held->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+
+	// 1) Point d'atterrissage (sous l'objet, ou décalé à droite si le joueur gêne)
+	FVector DropLocation;
+	FindDropLocation(Held, DropLocation);
+
+	// 2) Vitesse initiale : l'objet tombe et dérive juste ce qu'il faut pour atterrir au point cible
+	const FVector From = Held->GetComponentLocation();
+	const FVector DeltaXY(DropLocation.X - From.X, DropLocation.Y - From.Y, 0.f);
+	const float FallHeight = From.Z - DropLocation.Z;
+	const float Gravity = FMath::Abs(GetWorld()->GetGravityZ());
+
+	FVector InitialVelocity = FVector::ZeroVector;
+	if (FallHeight > 1.f && Gravity > KINDA_SMALL_NUMBER && !DeltaXY.IsNearlyZero(1.f))
+	{
+		const float FallTime = FMath::Sqrt(2.f * FallHeight / Gravity); // t = √(2h/g)
+		InitialVelocity = DeltaXY / FallTime;
+	}
+	Held->SetPhysicsLinearVelocity(InitialVelocity);
+	Held->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+
+	// 3) Collisions : Interaction/Camera reviennent tout de suite
 	Held->SetCollisionResponseToChannel(ECC_Interaction, ECR_Block);
 	Held->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
+
+	// 4) Le Pawn reste ignoré pendant la chute, puis est réactivé dès qu'il n'y a plus de chevauchement avec la capsule
+	PendingRestore.AddUnique(Held);
+	if (!GetWorldTimerManager().IsTimerActive(RestoreTimer))
+	{
+		GetWorldTimerManager().SetTimer(
+		   RestoreTimer, this, &APlayerCharacterHandler::TryRestorePawnCollision, 0.1f, true);
+	}
 }
 
 void APlayerCharacterHandler::Throw()
@@ -306,10 +344,121 @@ void APlayerCharacterHandler::Throw()
 
 	}
 	// D'abord lâcher : sinon le Physics Handle retient la caisse etannule l'impulsion
-	Release();
+	ReleaseAfterThrow();
 	// bVelChange = true : ThrowSpeed est la vitesse donnée, quelle que soit la masse
 
 	Held->AddImpulse(Camera->GetForwardVector() * ThrowSpeed, NAME_None,true);
+}
+
+void APlayerCharacterHandler::ReleaseAfterThrow()
+{
+	UPrimitiveComponent* Held = PhysicsHandle->GetGrabbedComponent();
+	if (!Held)
+	{
+		return;
+	}
+	PhysicsHandle->ReleaseComponent();
+	
+	Held->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	Held->SetCollisionResponseToChannel(ECC_Interaction, ECR_Block);
+	Held->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
+}
+
+bool APlayerCharacterHandler::FindDropLocation(UPrimitiveComponent* Held, FVector& OutLocation)
+{
+    const FVector CompLoc = Held->GetComponentLocation();
+    const FBoxSphereBounds B = Held->Bounds;
+
+    // Distance entre le pivot du composant et le bas de l'objet
+    const float BottomOffset = CompLoc.Z - (B.Origin.Z - B.BoxExtent.Z);
+    const FVector Right = GetActorRightVector();
+
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(DropTrace), false, this);
+    Params.AddIgnoredComponent(Held);
+
+    bool bHasFallback = false;
+    FVector Fallback = CompLoc;
+
+    for (int32 i = 0; i <= DropMaxSideSteps; ++i)
+    {
+       const FVector Shift = Right * (DropSideStep * i);
+       const FVector Start = B.Origin + Shift;
+       const FVector End   = Start - FVector(0.f, 0.f, DropTraceDistance);
+
+       FHitResult Hit;
+       if (!GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+       {
+          continue; // pas de sol sous ce point
+       }
+
+       const FVector Candidate(
+          CompLoc.X + Shift.X,
+          CompLoc.Y + Shift.Y,
+          Hit.ImpactPoint.Z + BottomOffset + DropClearance);
+
+       if (i == 0)
+       {
+          Fallback = Candidate;      // point de dépose "naturel"
+          bHasFallback = true;
+       }
+
+       if (IsSpotFree(Held, Candidate))
+       {
+          OutLocation = Candidate;
+          return true;
+       }
+    }
+
+    OutLocation = bHasFallback ? Fallback : CompLoc;
+    return false;
+}
+
+bool APlayerCharacterHandler::IsSpotFree(UPrimitiveComponent* Held, const FVector& Location)
+{
+    const FQuat Rot = Held->GetComponentQuat();
+
+    // a) Chevauchement avec la capsule du joueur ?
+    FCollisionQueryParams P(SCENE_QUERY_STAT(DropFreeCheck), false, this);
+    if (GetCapsuleComponent()->ComponentOverlapComponent(Held, Location, Rot, P))
+    {
+       return false;
+    }
+
+    // b) Chevauchement avec le décor (évite de poser l'objet dans un mur)
+    FComponentQueryParams CP(SCENE_QUERY_STAT(DropWorldCheck), this);
+    CP.AddIgnoredComponent(Held);
+    TArray<FOverlapResult> Overlaps;
+    if (GetWorld()->ComponentOverlapMultiByChannel(Overlaps, Held, Location, Rot, ECC_WorldStatic, CP))
+    {
+       return false;
+    }
+    return true;
+}
+
+void APlayerCharacterHandler::TryRestorePawnCollision()
+{
+    FCollisionQueryParams P(SCENE_QUERY_STAT(RestoreCheck), false, this);
+
+    for (int32 i = PendingRestore.Num() - 1; i >= 0; --i)
+    {
+       UPrimitiveComponent* Obj = PendingRestore[i].Get();
+       if (!Obj)
+       {
+          PendingRestore.RemoveAt(i);
+          continue;
+       }
+       if (!GetCapsuleComponent()->ComponentOverlapComponent(
+              Obj, Obj->GetComponentLocation(), Obj->GetComponentQuat(), P))
+       {
+          Obj->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+          PendingRestore.RemoveAt(i);
+       }
+    }
+
+    if (PendingRestore.IsEmpty())
+    {
+       GetWorldTimerManager().ClearTimer(RestoreTimer);
+    }
 }
 
 FText APlayerCharacterHandler::GetInteractionText() const

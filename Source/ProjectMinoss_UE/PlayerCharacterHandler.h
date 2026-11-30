@@ -28,6 +28,20 @@ protected:
 	virtual void BeginPlay() override;
 	UPROPERTY(VisibleAnywhere, Category = "Grab")
 	TObjectPtr<UPhysicsHandleComponent> PhysicsHandle;
+	
+	// --- Paramètres de dépose ---
+	UPROPERTY(EditAnywhere, Category="Grab|Drop") float DropTraceDistance = 500.f; // portée du raycast vers le sol
+	UPROPERTY(EditAnywhere, Category="Grab|Drop") float DropSideStep      = 20.f;  // décalage à droite par essai (cm)
+	UPROPERTY(EditAnywhere, Category="Grab|Drop") int32 DropMaxSideSteps  = 10;    // nombre d'essais
+	UPROPERTY(EditAnywhere, Category="Grab|Drop") float DropClearance     = 2.f;   // marge au-dessus du sol (cm)
+
+	bool FindDropLocation(UPrimitiveComponent* Held, FVector& OutLocation);
+	bool IsSpotFree(UPrimitiveComponent* Held, const FVector& Location);
+	void TryRestorePawnCollision();
+
+	// Objets posés qui ignorent encore le Pawn
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> PendingRestore;
+	FTimerHandle RestoreTimer;
 
 public:	
 	// Called every frame
@@ -81,6 +95,7 @@ public:
 	// Fonctions d'input : pas de UFUNCTION (TP 1 ter, 2.2)
 	void Grab();
 	void Release();
+	void ReleaseAfterThrow();
 	void Throw();
 	
 	UFUNCTION()
