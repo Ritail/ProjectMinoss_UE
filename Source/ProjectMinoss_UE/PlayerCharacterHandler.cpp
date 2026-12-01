@@ -3,6 +3,8 @@
 
 #include "PlayerCharacterHandler.h"
 
+#include "GeneratorPuzzleActor.h"
+
 
 // Sets default values
 APlayerCharacterHandler::APlayerCharacterHandler()
@@ -97,7 +99,17 @@ void APlayerCharacterHandler::SetupPlayerInputComponent(UInputComponent* PlayerI
 		Input->BindAction(RunAction, ETriggerEvent::Triggered,this,&APlayerCharacterHandler::PlayerRun);
 		Input->BindAction(LookAction, ETriggerEvent::Triggered,this,&APlayerCharacterHandler::PlayerLook);
 		Input->BindAction(CrouchAction, ETriggerEvent::Triggered,this,&APlayerCharacterHandler::PlayerCrouch);
-		Input->BindAction(InteractAction, ETriggerEvent::Triggered,this,&APlayerCharacterHandler::Interacte);
+		Input->BindAction(InteractAction, ETriggerEvent::Started,   this, &APlayerCharacterHandler::Interacte);
+		Input->BindAction(InteractAction, ETriggerEvent::Completed, this, &APlayerCharacterHandler::StopInteracte);
+		
+		if (SkillCheckAction)
+		{
+			Input->BindAction(SkillCheckAction, ETriggerEvent::Started, this, &APlayerCharacterHandler::SubmitSkillCheck);
+		}
+		else
+		{
+			UE_LOGFMT(LogTemp, Error, "{0} : SkillCheckAction non assignée", GetName());
+		}
 		
 		if (GrabAction)
 		{
@@ -132,6 +144,10 @@ void APlayerCharacterHandler::SetupPlayerInputComponent(UInputComponent* PlayerI
 
 void APlayerCharacterHandler::PlayerMovement(const FInputActionValue& Value)
 {
+	if (bIsInteracting)
+	{
+		return;
+	}
 	const FVector2D MoveVector = Value.Get<FVector2D>();
 
 	if (Controller)
@@ -177,6 +193,10 @@ void APlayerCharacterHandler::PlayerLook(const FInputActionValue& Value)
 
 void APlayerCharacterHandler::PlayerCrouch(const FInputActionValue& Value)
 {
+	if (bIsInteracting)
+	{
+		return;
+	}
 	const bool crouch = Value.Get<bool>();
 	
 	if (Controller)
@@ -258,10 +278,96 @@ bool APlayerCharacterHandler::TraceFromCamera(float Range, FHitResult& OutHit) c
 
 void APlayerCharacterHandler::Interacte()
 {
-	if (AActor* Target = FindInteractable())
+	if (bIsInteracting)
 	{
-		IInteractable::Execute_Interact(Target, this);
+		return;
 	}
+	AActor* Target = FindInteractable();
+	
+	if (!Target)
+	{
+		return;
+	}
+	
+	//Generateur Interact system 
+	if (AGeneratorPuzzleActor* Generator = Cast<AGeneratorPuzzleActor>(Target))
+	{
+		const bool bCanRepair = !Generator->IsRepaired()
+			&& !Generator->IsBeingRepaired()
+			&& !PhysicsHandle->GetGrabbedComponent()      // mains libres
+			&& !GetCharacterMovement()->IsFalling();      // au sol
+		if (!bCanRepair)
+		{
+			return;
+		}
+		
+		CurrentGenerator = Generator;
+		Generator->OnRepairStopped.AddUniqueDynamic(this, &APlayerCharacterHandler::HandleGeneratorStopped);
+		BeginLockedInteraction(Generator);
+	}
+	
+	IInteractable::Execute_Interact(Target, this);
+}
+
+void APlayerCharacterHandler::StopInteracte()
+{
+	if (AGeneratorPuzzleActor* Generator = CurrentGenerator.Get())
+	{
+		// Le générateur diffuse OnRepairStopped  HandleGeneratorStopped  EndLockedInteraction
+		IInteractable::Execute_StopInteract(Generator, this);
+	}
+
+	// Sécurité si le générateur n'a rien diffusé (ou a été détruit)
+	EndLockedInteraction();
+}
+
+void APlayerCharacterHandler::SubmitSkillCheck()
+{
+	if (AGeneratorPuzzleActor* Generator = CurrentGenerator.Get())
+	{
+		Generator->SubmitSkillCheck(this);
+	}
+}
+
+void APlayerCharacterHandler::HandleGeneratorStopped(AGeneratorPuzzleActor* StoppedGenerator)
+{
+	// Réparation terminée, générateur détruit, ou relâchement de la touche
+	if (StoppedGenerator == CurrentGenerator.Get())
+	{
+		EndLockedInteraction();
+	}
+}
+
+void APlayerCharacterHandler::BeginLockedInteraction(AActor* Target)
+{
+	bIsInteracting = true;
+
+	// Arrêt net : pas de glissade
+	GetCharacterMovement()->StopMovementImmediately();
+
+	// Le personnage se tourne vers le générateur
+	FVector ToTarget = Target->GetActorLocation() - GetActorLocation();
+	ToTarget.Z = 0.f;
+	if (!ToTarget.IsNearlyZero())
+	{
+		SetActorRotation(FRotator(0.f, ToTarget.Rotation().Yaw, 0.f));
+	}
+}
+
+void APlayerCharacterHandler::EndLockedInteraction()
+{
+	if (!bIsInteracting)
+	{
+		return;
+	}
+
+	if (AGeneratorPuzzleActor* Generator = CurrentGenerator.Get())
+	{
+		Generator->OnRepairStopped.RemoveDynamic(this, &APlayerCharacterHandler::HandleGeneratorStopped);
+	}
+	CurrentGenerator.Reset();
+
+	bIsInteracting = false;
 }
 
 void APlayerCharacterHandler::Grab()
@@ -365,6 +471,11 @@ void APlayerCharacterHandler::Release()
 
 void APlayerCharacterHandler::Throw()
 {
+	if (bIsInteracting)
+	{
+		return;
+	}
+	
 	UPrimitiveComponent* Held = PhysicsHandle->GetGrabbedComponent();
 	if (!Held)
 	{

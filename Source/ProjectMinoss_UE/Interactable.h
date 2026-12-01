@@ -26,6 +26,9 @@ public:
 	
 	void Interact(AActor* InteractingActor);
 	
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Interaction")
+	void StopInteract(AActor* InteractingActor);
+	
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category =
 
 	"Interaction")

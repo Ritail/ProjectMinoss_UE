@@ -13,6 +13,7 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "PlayerCharacterHandler.generated.h"
+class AGeneratorPuzzleActor;
 
 UCLASS()
 class PROJECTMINOSS_UE_API APlayerCharacterHandler : public ACharacter
@@ -80,6 +81,8 @@ public:
 	TObjectPtr<UInputAction> GrabAction;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UInputAction> ThrowAction;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	TObjectPtr<UInputAction> SkillCheckAction;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Interaction", meta =
 	(AllowPrivateAccess = "true"))
@@ -98,6 +101,24 @@ public:
 
 	(AllowPrivateAccess = "true", ClampMin = "0"))
 	float ThrowSpeed = 1500.f;
+	
+	
+	UPROPERTY(VisibleInstanceOnly, Category = "Interaction")
+	bool bIsInteracting = false;
+	
+	UFUNCTION(BlueprintPure, Category = "Interaction")
+	bool IsInteracting() const { return bIsInteracting; }
+	
+	TWeakObjectPtr<AGeneratorPuzzleActor> CurrentGenerator;
+	
+	void StopInteracte();
+	void SubmitSkillCheck();
+
+	void BeginLockedInteraction(AActor* Target);
+	void EndLockedInteraction();
+
+	UFUNCTION()
+	void HandleGeneratorStopped(AGeneratorPuzzleActor* StoppedGenerator);
 	
 	// Fonctions d'input : pas de UFUNCTION (TP 1 ter, 2.2)
 	void Grab();
