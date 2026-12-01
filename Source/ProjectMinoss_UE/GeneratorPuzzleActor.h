@@ -98,9 +98,13 @@ protected:
 	float FailProgressPenalty = 0.05f;
 
 	// ---------- Skill check ----------
-	/** Vitesse du curseur, en "barres par seconde" (1 = traverse la barre en 1 s). */
+	/** Vitesse minimal du curseur, en "barres par seconde" (1 = traverse la barre en 1 s). */
 	UPROPERTY(EditAnywhere, Category = "Generator|SkillCheck", meta = (ClampMin = "0.1"))
-	float CursorSpeed = 1.f;
+	float MinCursorSpeed = .9f;
+	
+	/** Vitesse maximal du curseur, en "barres par seconde" (1 = traverse la barre en 1 s). */
+	UPROPERTY(EditAnywhere, Category = "Generator|SkillCheck", meta = (ClampMin = "0.1"))
+	float MaxCursorSpeed = 1.2f;
 
 	/** Largeur de la zone de réussite (fraction de la barre). */
 	UPROPERTY(EditAnywhere, Category = "Generator|SkillCheck", meta = (ClampMin = "0.02", ClampMax = "0.5"))
@@ -160,6 +164,7 @@ private:
 	float Progress = 0.f;            // 0..1
 	float SpeedMultiplier = 1.f;
 	bool bRepairing = false;
+	float CursorSpeed = 1.f;
 
 	bool bSkillCheckActive = false;
 	float CursorPosition = 0.f;      // 0..1

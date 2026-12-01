@@ -174,6 +174,7 @@ void AGeneratorPuzzleActor::StartSkillCheck()
 	ZoneStart = FMath::FRandRange(ZoneMinStart, MaxStart);
 
 	bSkillCheckActive = true;
+	CursorSpeed =  FMath::FRandRange(MinCursorSpeed, MaxCursorSpeed);
 
 	if (SkillCheckWarningSound)
 	{
