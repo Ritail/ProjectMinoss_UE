@@ -12,7 +12,9 @@
 				"DeveloperSettings",
 				"Engine",
 				"AIModule",
-				"UMG"
+				"UMG",
+				"Slate",
+				"SlateCore"
 			]
 		}
 	],
