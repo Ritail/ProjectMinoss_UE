@@ -101,6 +101,7 @@ void APlayerCharacterHandler::SetupPlayerInputComponent(UInputComponent* PlayerI
 		Input->BindAction(CrouchAction, ETriggerEvent::Triggered,this,&APlayerCharacterHandler::PlayerCrouch);
 		Input->BindAction(InteractAction, ETriggerEvent::Started,   this, &APlayerCharacterHandler::Interacte);
 		Input->BindAction(InteractAction, ETriggerEvent::Completed, this, &APlayerCharacterHandler::StopInteracte);
+		Input->BindAction(TestAcion,ETriggerEvent::Triggered,this,&APlayerCharacterHandler::DeathPlayer);
 		
 		if (SkillCheckAction)
 		{
@@ -613,6 +614,22 @@ FText APlayerCharacterHandler::GetInteractionText() const
 
 void APlayerCharacterHandler::DeathPlayer()
 {
+	// Évite d'ajouter le widget plusieurs fois
+	if (DeathWidgetInstance || !DeathWidgetClass)
+	{
+		return;
+	}
 	
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+	
+	DeathWidgetInstance = CreateWidget<UUserWidget>(PC, DeathWidgetClass);
+	if (DeathWidgetInstance)
+	{
+		DeathWidgetInstance->AddToViewport();
+	}
 }
 

@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "EnhancedInputComponent.h"
+#include "Blueprint/UserWidget.h"
 #include "Interactable.h"
 #include "PhysicsEngine/PhysicsHandleComponent.h"
 #include "ProjectMinossCollision.h"
@@ -50,6 +51,14 @@ protected:
 	// Plus la valeur est basse, plus la transition est lente
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crouch")
 	float CrouchCameraInterpSpeed = 8.f;
+	
+	// Classe du widget à afficher (à choisir dans le Blueprint du perso)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="UI")
+	TSubclassOf<UUserWidget> DeathWidgetClass;
+
+	// Instance créée (évite les doublons et permet de la retirer ensuite)
+	UPROPERTY()
+	TObjectPtr<UUserWidget> DeathWidgetInstance;
 
 public:	
 	// Called every frame
@@ -83,6 +92,8 @@ public:
 	TObjectPtr<UInputAction> ThrowAction;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
 	TObjectPtr<UInputAction> SkillCheckAction;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	TObjectPtr<UInputAction> TestAcion;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Interaction", meta =
 	(AllowPrivateAccess = "true"))
@@ -152,5 +163,4 @@ public:
 	bool TraceFromCamera(float Range, FHitResult& OutHit) const;
 	
 	void DeathPlayer();
-	
 };
