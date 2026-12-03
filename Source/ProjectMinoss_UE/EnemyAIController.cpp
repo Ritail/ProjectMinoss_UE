@@ -10,6 +10,7 @@
 #include "BlackboardKeyType_GameplayTag.h"
 #include "Killable.h"
 #include "PatrolRouteComponent.h"
+#include "PatrolPoint.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardComponent.h"
@@ -142,6 +143,21 @@ void AEnemyAIController::BindPawnDelegates()
     {
         Perc->OnTargetPerceptionUpdated.AddUniqueDynamic(this, &AEnemyAIController::HandleTargetPerceptionUpdated);
     }
+
+    if (UBlackboardComponent* BB = GetBlackboardComponent())
+    {
+        BB->RegisterObserver(
+            BB->GetKeyID(BBKeys::InvestigateLocation), this,
+            FOnBlackboardChangeNotification::CreateUObject(this, &AEnemyAIController::OnInvestigateKeyChanged));
+    }
+
+    const UEnemyGameSettings* Settings = UEnemyGameSettings::Get();
+    if (Settings && Settings->bInterruptPatrolForPlayerArea && GetWorld())
+    {
+        GetWorld()->GetTimerManager().SetTimer(
+            PlayerAreaTimer, this, &AEnemyAIController::CheckPlayerArea,
+            Settings->PlayerAreaCheckInterval, /*bLoop=*/true);
+    }
 }
 
 void AEnemyAIController::UnbindPawnDelegates()
@@ -173,9 +189,24 @@ void AEnemyAIController::UnbindPawnDelegates()
     {
         Perc->OnTargetPerceptionUpdated.RemoveAll(this);
     }
+
+    if (UBlackboardComponent* BB = GetBlackboardComponent())
+    {
+        BB->UnregisterObserversFrom(this);
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(PlayerAreaTimer);
+    }
 }
 
 // --- Accessors and shared state ---
+
+bool AEnemyAIController::IsKillable(const AActor* Actor)
+{
+    return Actor && Actor->GetClass()->ImplementsInterface(UKillable::StaticClass());
+}
 
 AEnemyCharacter* AEnemyAIController::GetEnemyCharacter() const
 {
@@ -305,7 +336,7 @@ void AEnemyAIController::HandleTargetPerceptionUpdated(AActor* Actor, FAIStimulu
         if (Stimulus.WasSuccessfullySensed())
         {
             // Only chase things we can kill. Neutral props and NPCs are ignored.
-            if (!Cast<IKillable>(Actor)) return;
+            if (!IsKillable(Actor)) return;
 
             bCanSeeTarget = true;
             SetTargetActor(Actor);
@@ -336,6 +367,8 @@ void AEnemyAIController::HandleTargetPerceptionUpdated(AActor* Actor, FAIStimulu
     {
         if (NoiseQueueComp)
         {
+            // Cached first: PushNoise can fire HandleNoiseOverload synchronously.
+            LastHeardNoiseLocation = Stimulus.StimulusLocation;
             NoiseQueueComp->PushNoise(Stimulus.StimulusLocation, Actor);
         }
     }
@@ -383,7 +416,7 @@ void AEnemyAIController::HandleStatusAdded(FGameplayTag Tag, UObject* MyInstigat
         // replaces a target we can currently see.
         AActor* NoiseSource = Cast<AActor>(MyInstigator);
         const bool bKeepVisibleTarget = bCanSeeTarget && GetTargetActor() != nullptr;
-        if (NoiseSource && Cast<IKillable>(NoiseSource) && !bKeepVisibleTarget)
+        if (NoiseSource && IsKillable(NoiseSource) && !bKeepVisibleTarget)
         {
             SetTargetActor(NoiseSource);
         }
@@ -437,6 +470,24 @@ void AEnemyAIController::HandleNoiseOverload(AActor* MyInstigator)
     const UEnemyGameSettings* Settings = UEnemyGameSettings::Get();
     if (!Enemy || !Settings) return;
 
+    // Nothing to hunt (a bottle, a crate, a generator with no repairer): an overload
+    // would only consume the queue and wipe the investigate point. Investigate instead.
+    // The queue already invalidated its own point, so its expiry tick will not clear this one;
+    // the Investigate branch clears it after arriving.
+    if (!IsKillable(MyInstigator))
+    {
+        if (NoiseQueueComp)
+        {
+            NoiseQueueComp->ClearOverloadFlag();
+        }
+        UBlackboardComponent* BB = GetBlackboardComponent();
+        if (BB && !bForcedInvestigation)
+        {
+            BB->SetValueAsVector(BBKeys::InvestigateLocation, LastHeardNoiseLocation);
+        }
+        return;
+    }
+
     if (UStatusEffectComponent* Status = Enemy->GetStatusComponent())
     {
         Status->ApplyStatus(
@@ -452,6 +503,9 @@ void AEnemyAIController::HandleInvestigateLocationChanged(FVector Location, bool
     UBlackboardComponent* BB = GetBlackboardComponent();
     if (!BB) return;
 
+    // A scripted noise owns the point: ordinary noises can neither move nor expire it.
+    if (bForcedInvestigation) return;
+
     if (bValid)
     {
         BB->SetValueAsVector(BBKeys::InvestigateLocation, Location);
@@ -459,6 +513,90 @@ void AEnemyAIController::HandleInvestigateLocationChanged(FVector Location, bool
     else
     {
         BB->ClearValue(BBKeys::InvestigateLocation);
+    }
+}
+
+// --- Forced (scripted) noise ---
+
+void AEnemyAIController::HearForcedNoise(FVector Location, EForcedNoiseMode Mode)
+{
+    UBlackboardComponent* BB = GetBlackboardComponent();
+    if (!BB) return;
+
+    if (Mode == EForcedNoiseMode::Summon)
+    {
+        // Drop everything that outranks Investigate in the tree: overload, chase target, search point.
+        if (AEnemyCharacter* Enemy = GetEnemyCharacter())
+        {
+            if (UStatusEffectComponent* Status = Enemy->GetStatusComponent())
+            {
+                Status->RemoveStatus(EnemyTags::Status_SoundOverload, EStatusRemovalReason::Cleared);
+            }
+        }
+
+        if (AActor* Target = GetTargetActor())
+        {
+            // Forget the target so that, if it is still in view, sight reports it again
+            // (perception only notifies on change) and the chase resumes on its own.
+            if (UAIPerceptionComponent* Perc = GetPerceptionComponent())
+            {
+                Perc->ForgetActor(Target);
+            }
+        }
+        bCanSeeTarget = false;
+        SetTargetActor(nullptr);
+        BB->ClearValue(BBKeys::LastKnownLocation);
+
+        // Pending ordinary noises are stale now.
+        if (NoiseQueueComp)
+        {
+            NoiseQueueComp->Clear();
+        }
+    }
+
+    // Flag first, then the key: the observer sees a set value and leaves the flag alone.
+    bForcedInvestigation = true;
+    BB->SetValueAsVector(BBKeys::InvestigateLocation, Location);
+}
+
+EBlackboardNotificationResult AEnemyAIController::OnInvestigateKeyChanged(
+    const UBlackboardComponent& BB, FBlackboard::FKey Key)
+{
+    // Cleared by the Investigate branch, the reset or anyone else: the forced point is done.
+    if (!BB.IsVectorValueSet(Key))
+    {
+        bForcedInvestigation = false;
+    }
+    return EBlackboardNotificationResult::ContinueObserving;
+}
+
+// --- Player-aware patrol ---
+
+void AEnemyAIController::CheckPlayerArea()
+{
+    UBlackboardComponent* BB = GetBlackboardComponent();
+    AEnemyCharacter* Enemy = GetEnemyCharacter();
+    UPatrolRouteComponent* Patrol = Enemy ? Enemy->GetPatrolComponent() : nullptr;
+    UPuzzleZoneSubsystem* Zones = GetWorld() ? GetWorld()->GetSubsystem<UPuzzleZoneSubsystem>() : nullptr;
+    if (!BB || !Patrol || !Zones) return;
+
+    // Only while the Patrol branch is the one running (nothing higher has a reason to run).
+    if (IsPursuing()
+        || BB->IsVectorValueSet(BBKeys::LastKnownLocation)
+        || BB->IsVectorValueSet(BBKeys::InvestigateLocation))
+    {
+        return;
+    }
+
+    // Redirect only when the player has just entered a new area. Leaving an area never
+    // interrupts: the enemy finishes its current point and resumes the normal route.
+    if (Patrol->UpdatePlayerFocus(Zones) && Patrol->GetFocusMajor())
+    {
+        if (APatrolPoint* Next = Patrol->GetNextPoint(Zones))
+        {
+            // The patrol Move To must have "Observe Blackboard Value" ticked to re-path mid-move.
+            BB->SetValueAsObject(BBKeys::CurrentPatrolPoint, Next);
+        }
     }
 }
 
@@ -520,6 +658,7 @@ void AEnemyAIController::PrepareForReset()
         BB->ClearValue(BBKeys::CurrentPatrolPoint);
         // HomeLocation is kept. It is still where the enemy respawns.
     }
+    bForcedInvestigation = false;   // the observer also does this; explicit for clarity
     SetAIState(EnemyTags::State_Patrol);
 
     // 3. Statuses. Reset reason, so Stunned does not restart the tree.
