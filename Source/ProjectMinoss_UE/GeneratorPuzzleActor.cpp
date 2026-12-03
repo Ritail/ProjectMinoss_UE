@@ -113,7 +113,10 @@ void AGeneratorPuzzleActor::StopRepair()
 void AGeneratorPuzzleActor::CompleteRepair()
 {
 	Progress = 1.f;
-
+	
+	UGameplayStatics::PlaySoundAtLocation(this, SkillCheckWarningSound, GetActorLocation());
+	UAISense_Hearing::ReportNoiseEvent(this,this->GetTransform().GetLocation(),1,this,0);
+	
 	StopRepair();
 	OnRepaired.Broadcast();
 }
@@ -232,6 +235,7 @@ void AGeneratorPuzzleActor::ApplyFailure()
 	if (FailSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, FailSound, GetActorLocation());
+		UAISense_Hearing::ReportNoiseEvent(this,this->GetTransform().GetLocation(),1,this,0);
 	}
 
 	// Bruit "gameplay" pour l'IA (AIPerceptionComponent + AISenseConfig_Hearing)

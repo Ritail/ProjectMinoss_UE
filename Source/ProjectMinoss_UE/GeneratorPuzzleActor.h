@@ -5,12 +5,14 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Interactable.h"
+#include "NoiseMakerComponent.h"
 #include "GeneratorPuzzleActor.generated.h"
 
 class UStaticMeshComponent;
 class USkillCheckWidget;
 class USoundBase;
 class AGeneratorPuzzleActor;
+class UNoiseMakerComponent;
 
 // Diffusé dès que la réparation s'arrête (relâchement, réparation terminée, générateur détruit...)
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnGeneratorRepairStopped, AGeneratorPuzzleActor*, Generator);

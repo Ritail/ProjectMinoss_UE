@@ -5,6 +5,7 @@
 
 #include "GeneratorPuzzleActor.h"
 #include "NoiseMakerComponent.h"
+#include "PlayerControllerHandler.h"
 
 namespace
 {
