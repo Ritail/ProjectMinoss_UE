@@ -6,6 +6,8 @@
 #include "GameplayTagContainer.h"
 #include "Perception/AIPerceptionTypes.h"
 #include "StatusEffectComponent.h"
+#include "NoiseTypes.h"
+#include "BehaviorTree/BehaviorTreeTypes.h"
 #include "EnemyAIController.generated.h"
 
 class UBehaviorTree;
@@ -57,6 +59,19 @@ class PROJECTMINOSS_UE_API AEnemyAIController : public AAIController
 	/** GameMode calls this after player + zones are reset. */
 	void ResumeAfterReset();
 
+	/**
+	 * A scripted noise this enemy hears wherever it is. Bypasses perception and the noise queue.
+	 * The point is protected: ordinary noises cannot move or clear it until the Investigate
+	 * branch clears InvestigateLocation (or the game resets).
+	 * Usually called through UNoiseMakerComponent::ForceNoiseOnAllEnemies.
+	 */
+	UFUNCTION(BlueprintCallable, Category="AI|Noise")
+	void HearForcedNoise(FVector Location, EForcedNoiseMode Mode = EForcedNoiseMode::Investigate);
+
+	/** True while a forced noise owns InvestigateLocation. */
+	UFUNCTION(BlueprintPure, Category="AI|Noise")
+	bool HasForcedInvestigation() const { return bForcedInvestigation; }
+
 	protected:
 	UPROPERTY(EditDefaultsOnly, Category="AI")
 	TObjectPtr<UBehaviorTree> BehaviorTreeAsset;
@@ -70,6 +85,23 @@ class PROJECTMINOSS_UE_API AEnemyAIController : public AAIController
 	private:
 	bool bCanSeeTarget = false;
 	float BaseSightRadius = 0.f;
+
+	/** Location of the noise being pushed into the queue. Used when an overload has no huntable source. */
+	FVector LastHeardNoiseLocation = FVector::ZeroVector;
+
+	/** True for actors implementing IKillable in C++ or in Blueprint (Cast<IKillable> misses the latter). */
+	static bool IsKillable(const AActor* Actor);
+
+	/** Set by HearForcedNoise. Cleared when InvestigateLocation is cleared, whoever clears it. */
+	bool bForcedInvestigation = false;
+
+	/** Blackboard observer on InvestigateLocation, to release the forced point once it's done. */
+	EBlackboardNotificationResult OnInvestigateKeyChanged(const UBlackboardComponent& BB, FBlackboard::FKey Key);
+
+	/** Optional: redirects a patrolling enemy as soon as the player enters a major's area
+	 *  (EnemyGameSettings::bInterruptPatrolForPlayerArea). Otherwise the redirect waits for the next patrol point. */
+	FTimerHandle PlayerAreaTimer;
+	void CheckPlayerArea();
 
 	UPROPERTY()
 	TObjectPtr<UNoiseQueueComponent> NoiseQueueComp;

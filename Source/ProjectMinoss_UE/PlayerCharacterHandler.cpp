@@ -4,6 +4,20 @@
 #include "PlayerCharacterHandler.h"
 
 #include "GeneratorPuzzleActor.h"
+#include "NoiseMakerComponent.h"
+
+namespace
+{
+	/** Marks the player as the last one to touch this object (used by LastHandler noise attribution). */
+	void MarkNoiseHandler(UPrimitiveComponent* Comp, AActor* Handler)
+	{
+		AActor* Owner = Comp ? Comp->GetOwner() : nullptr;
+		if (UNoiseMakerComponent* Noise = Owner ? Owner->FindComponentByClass<UNoiseMakerComponent>() : nullptr)
+		{
+			Noise->SetLastHandler(Handler);
+		}
+	}
+}
 
 
 // Sets default values
@@ -415,6 +429,7 @@ void APlayerCharacterHandler::Grab()
 	
 	PhysicsHandle->GrabComponentAtLocationWithRotation(
 		Target, NAME_None, Target->GetComponentLocation(), Target->GetComponentRotation());
+	MarkNoiseHandler(Target, this);
 }
 
 void APlayerCharacterHandler::Release()
@@ -436,6 +451,7 @@ void APlayerCharacterHandler::Release()
 		return;
 	}
 	PhysicsHandle->ReleaseComponent();
+	MarkNoiseHandler(Held, this);   // the blame window starts when the player lets go
 
 	// 1) Point d'atterrissage (sous l'objet, ou décalé à droite si le joueur gêne)
 	FVector DropLocation;
@@ -498,7 +514,8 @@ void APlayerCharacterHandler::ReleaseAfterThrow()
 		return;
 	}
 	PhysicsHandle->ReleaseComponent();
-	
+	MarkNoiseHandler(Held, this);
+
 	Held->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	Held->SetCollisionResponseToChannel(ECC_Interaction, ECR_Block);
 	Held->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);

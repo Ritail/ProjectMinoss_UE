@@ -46,6 +46,28 @@ public:
     UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Noise", meta=(ClampMin="0.1"))
     float NoiseOverloadSeconds = 6.f;
 
+    // --- Player-aware patrol ---
+
+    /** The enemy "senses" which part of the map the player is in and patrols that major's area on loop. */
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Patrol")
+    bool bPlayerAwarePatrol = true;
+
+    /** Player within this distance (cm) of a major or one of its minors: that area becomes the focus. */
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Patrol", meta=(ClampMin="0", Units="cm", EditCondition="bPlayerAwarePatrol"))
+    float PlayerAttractRadius = 1500.f;
+
+    /** The focus is kept until the player is further than this (cm). Keep it above the attract radius. */
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Patrol", meta=(ClampMin="0", Units="cm", EditCondition="bPlayerAwarePatrol"))
+    float PlayerReleaseRadius = 2000.f;
+
+    /** Off: the enemy finishes its current patrol point before heading to the player's area.
+     *  On: it re-paths at once when the player enters an area (needs "Observe Blackboard Value" on the patrol Move To). */
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Patrol", meta=(EditCondition="bPlayerAwarePatrol"))
+    bool bInterruptPatrolForPlayerArea = false;
+
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Patrol", meta=(ClampMin="0.1", Units="s", EditCondition="bPlayerAwarePatrol && bInterruptPatrolForPlayerArea"))
+    float PlayerAreaCheckInterval = 0.5f;
+
     // --- Baseline enemy stats ---
     UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Stats", meta=(ClampMin="0.0"))
     float EnemyMoveSpeedWalk = 200.f;
