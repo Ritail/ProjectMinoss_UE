@@ -4,6 +4,7 @@
 #include "PlayerCharacterHandler.h"
 
 #include "GeneratorPuzzleActor.h"
+#include "PlayerControllerHandler.h"
 
 
 // Sets default values
@@ -395,11 +396,10 @@ void APlayerCharacterHandler::Grab()
 	
 	if (Target->GetMass() > MaxGrabMassKg)
 	{
-		if (GEngine)
+		if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(GetController()))
 		{
-			GEngine->AddOnScreenDebugMessage(-1, 2.f,
-
-			FColor::Orange, TEXT("Trop lourd"));
+			PC->ShowHUDMessage(FText::FromString(
+				FString::Printf(TEXT("Trop lourd"), 3.f)));
 		}
 		return;
 	}
@@ -420,17 +420,6 @@ void APlayerCharacterHandler::Grab()
 
 void APlayerCharacterHandler::Release()
 {
-	// UPrimitiveComponent* Held = PhysicsHandle->GetGrabbedComponent();
-	// if (!Held)
-	// {
-	// 	return;
-	// }
-	// PhysicsHandle->ReleaseComponent();
-	//
-	// Held->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
-	// Held->SetCollisionResponseToChannel(ECC_Interaction, ECR_Block);
-	// Held->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
-	
 	UPrimitiveComponent* Held = PhysicsHandle->GetGrabbedComponent();
 	if (!Held)
 	{
