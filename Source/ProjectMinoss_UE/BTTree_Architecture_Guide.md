@@ -17,7 +17,7 @@ The code is split between a small amount of Unreal Engine plumbing (components, 
 Think of the system as layers. Each layer mostly talks to the layers directly below it.
 
 ```
-  GAME FLOW        AEnemyGameMode ──resets──► AEnemyAIController, UPuzzleZoneSubsystem, player pawn
+  GAME FLOW        AMinossGameMode ──resets──► AEnemyAIController, UPuzzleZoneSubsystem, player pawn
                    ▲ death event
                    │
   PLAYER CONTRACT  UHealthComponent (on player), IKillable (implemented by player)
@@ -161,7 +161,15 @@ The behavior tree asset is authored in the editor, not in code. The nodes below 
 
 ### 4.9 Game flow and the player contract
 
-**EnemyGameMode.h / .cpp.** The game mode for this level. At StartPlay it caches the player's spawn location and rotation and subscribes to the player's health component death event. When the player dies, `HandlePlayerDied` calls `ResetGame`, the single place where a full reset happens. It runs ten steps in a fixed order, documented in the file. The enemy controller is stopped and cleared first. The player is teleported home and the Blueprint hook `ResetPlayerAndWorld` runs, where a project can reset inventory and world items. The zone subsystem is cleared. The behavior tree restarts last, so patrol sees fresh zone state. Finally `OnGameReset` is broadcast so UI, audio, and effects can respond.
+**MinossGameMode.h / .cpp.** The single game mode for the whole project. It merges the former `AEnemyGameMode` (enemy, zones, death and reset) and `ALoanGameModeBase` (player classes and run start). Its constructor sets the project's C++ classes as defaults: `APlayerCharacterHandler` as the pawn, `APlayerControllerHandler`, `APlayerStateHandler` and `ALoanGameStateBase`. The Blueprint subclass swaps in the Blueprint versions of the pawn and controller. At StartPlay it starts the run on the game state and logs an error if the game state is not `ALoanGameStateBase`. Every time a player pawn is spawned or restarted, `SetPlayerDefaults` binds that pawn's HealthComponent death event and, the first time, remembers its spawn location and rotation. When the player dies, `HandlePlayerDied` calls `ResetGame`, the single place where a full reset happens. It runs its steps in a fixed order, documented in the file. The enemy controller is stopped and cleared first. The player is teleported home and the Blueprint hook `ResetPlayerAndWorld` runs, where a project can reset inventory and world items. The zone subsystem is cleared. If `bRestartRunOnReset` is on (the default), the run starts over on the game state. The behavior tree restarts last, so patrol sees fresh zone state. Finally `OnGameReset` is broadcast so UI, audio, and effects can respond. `FinishRun` and `IsRunFinished` are BlueprintCallable wrappers around the game state, and `Debug_CompleteZone` is a console command.
+
+The old `AEnemyGameMode` and `ALoanGameModeBase` files are empty stubs that can be deleted. `[CoreRedirects]` in DefaultEngine.ini maps both old class names to `AMinossGameMode`, so Blueprints that were parented to either class still load.
+
+**LoanGameStateBase.h / .cpp.** The game state. It holds `bRunFinished`. `StartRun` clears it and `FinishRun` sets it once. The game mode calls `StartRun` at StartPlay and after each reset.
+
+**PlayerStateHandler.h / .cpp and InventoryActorComponent.h / .cpp.** The player state owns the inventory component, which holds the keys the player has picked up as gameplay tags and broadcasts `OnKeyAdded` and `OnKeyUsed`. The reset does not clear the inventory.
+
+**PlayerControllerHandler.h / .cpp.** The player controller. It adds the input mapping context, binds pause, and shows debug messages when keys are added or used.
 
 **HealthComponent.h / .cpp.** A simple component for the player that tracks whether it is dead. `Die` marks the component dead and broadcasts `OnDied` with the killer. Repeated calls are ignored. It is the bridge between the player's gameplay and the game mode's reset. The component defines a `MaxHealth` value, but nothing in the code uses it, so it is not a damage system yet. See section 7.
 
@@ -187,7 +195,7 @@ This section walks through the main runtime flows. Reading it alongside section 
 
 ### 5.1 Startup and possession
 
-When the level loads, the world creates the PuzzleZoneSubsystem, which reads the zone count from settings. The game mode caches the player's spawn pose and subscribes to the player's HealthComponent. The enemy character is spawned. Its constructor creates the status and patrol components, and BeginPlay records its home location and subscribes to status events. The enemy controller then possesses the character and runs `OnPossess`. That function applies the perception settings, starts the Blackboard and behavior tree, writes the default Blackboard values, subscribes the controller to the status, noise, zone, and perception events, and calls `OnAIPossessed` on the character to set its initial movement speed.
+When the level loads, the world creates the PuzzleZoneSubsystem, which reads the zone count from settings. When the player pawn is spawned, the game mode's `SetPlayerDefaults` caches its spawn pose and subscribes to its HealthComponent. At StartPlay the game mode starts the run on the game state. The enemy character is spawned. Its constructor creates the status and patrol components, and BeginPlay records its home location and subscribes to status events. The enemy controller then possesses the character and runs `OnPossess`. That function applies the perception settings, starts the Blackboard and behavior tree, writes the default Blackboard values, subscribes the controller to the status, noise, zone, and perception events, and calls `OnAIPossessed` on the character to set its initial movement speed.
 
 ### 5.2 Seeing the player
 
@@ -225,7 +233,7 @@ The Try Kill Player task checks kill range. With no montage it kills immediately
 
 ### 5.10 Full reset
 
-The game mode's `ResetGame` runs in this order. First, the controller's `PrepareForReset` stops the tree in Safe mode, stops movement, clears Blackboard keys except home location, sets the state to Patrol (which also recalculates speed), clears statuses with the Reset reason, drops any forced investigation, clears the noise queue, forgets perception, teleports the enemy home, and resets the patrol index and the player focus. Second, the player is teleported to the spawn pose and `ResetPlayerAndWorld` runs. Third, the zone subsystem's `Reset` clears completed zones. Fourth, the controller's `ResumeAfterReset` restarts the tree. Last, `OnGameReset` is broadcast. The tree restarts after zones are cleared so patrol sees a fresh state, and the broadcast comes last so UI and effects see a finished reset.
+The game mode's `ResetGame` runs in this order. First, the controller's `PrepareForReset` stops the tree in Safe mode, stops movement, clears Blackboard keys except home location, sets the state to Patrol (which also recalculates speed), clears statuses with the Reset reason, drops any forced investigation, clears the noise queue, forgets perception, teleports the enemy home, and resets the patrol index and the player focus. Second, the player is teleported to the spawn pose and `ResetPlayerAndWorld` runs. Third, the zone subsystem's `Reset` clears completed zones, and the run starts over on the game state. Fourth, the controller's `ResumeAfterReset` restarts the tree. Last, `OnGameReset` is broadcast. The tree restarts after zones are cleared so patrol sees a fresh state, and the broadcast comes last so UI and effects see a finished reset.
 
 ---
 
@@ -318,7 +326,9 @@ Each major and its minors also form an area for player-aware patrol. Group minor
 
 ### 6.11 Set up the game mode and player
 
-Set the level's game mode to `AEnemyGameMode`, or to a Blueprint subclass of it that overrides `ResetPlayerAndWorld`. The player pawn must have a `UHealthComponent`, and its class must implement `IKillable`. In its Kill implementation, call Die on the health component and pass the killer. The enemy will not reset the world unless this chain is in place. The game mode logs a warning at startup if the health component is missing.
+The project uses one game mode, `AMinossGameMode`, through one Blueprint: `BP_LoanGameModeBase`, which is set as the Default GameMode in **Project Settings → Maps & Modes**. Its class defaults point to `BP_PlayerCharacterHandler`, `BP_PlayerControllerHandler`, `APlayerStateHandler` and `ALoanGameStateBase`. Levels should not override the game mode, except the main menu, which uses its own menu mode. Override `ResetPlayerAndWorld` in that Blueprint to reset inventory and world items.
+
+The player pawn must have a `UHealthComponent`, and its class must implement `IKillable`. In its Kill implementation, call Die on the health component and pass the killer. `APlayerCharacterHandler` does both in C++. The enemy will not reset the world unless this chain is in place. The game mode logs a warning if the player pawn has no health component.
 
 For the enemy to hear the player move, the player must report footstep noise. Call `MakeNoise(Loudness, this, GetActorLocation(), MaxRange)` on the pawn on a timer or from footstep animation notifies, or `UAISense_Hearing::ReportNoiseEvent`. Do not rely on `UPawnNoiseEmitterComponent::MakeNoise` alone, because it does not reach AI Perception. Lower the loudness when crouching and raise it when sprinting, and keep the interval and threshold in mind: at one step every 0.4 seconds, three steps take 0.8 seconds, which reaches the default overload threshold.
 
@@ -459,7 +469,7 @@ These items come from reading the source. Each is a point where the code behaves
 
 **Player death resets the world on every death.** `UHealthComponent::Die` sets `bDead`, and `Revive()` clears it. The game mode calls `Revive` from `ResetPlayerAndWorld_Implementation`, so each death triggers a reset. A Blueprint that overrides that function should call the parent or call `Revive` itself.
 
-**The death binding is set only at startup.** AEnemyGameMode subscribes to the player pawn's HealthComponent in StartPlay. If the player pawn is replaced later, for example by a respawn that spawns a new pawn, the subscription is lost and death will not trigger a reset. Re-bind when the pawn changes.
+**The death binding follows the pawn.** AMinossGameMode subscribes to the player pawn's HealthComponent in `SetPlayerDefaults`, which runs whenever a player pawn is spawned or restarted, and again in StartPlay as a fallback. A pawn that is spawned and possessed by hand, outside `RestartPlayer`, is not bound. The reset position is the first pawn's spawn pose.
 
 **A dodged, interrupted, or failed-to-start kill is handled.** `BTTask_TryKillPlayer` finishes with Failed when the target leaves range during the wind-up or the montage is interrupted. If the montage cannot start, the kill lands immediately and the task succeeds. The task finishes before it kills, because a kill can reset the world and stop this tree.
 

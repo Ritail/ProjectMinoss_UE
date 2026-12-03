@@ -30,10 +30,14 @@ class PROJECTMINOSS_UE_API UPuzzleZoneSubsystem : public UWorldSubsystem
 	UFUNCTION(BlueprintPure, Category="Puzzle")
 	int32 GetCompletedCount() const;
 
+	/** Completed zones, for the save system. */
+	UFUNCTION(BlueprintPure, Category="Puzzle")
+	TArray<FGameplayTag> GetCompletedZones() const { return CompletedZones.Array(); }
+
 	UFUNCTION(BlueprintPure, Category="Puzzle")
 	int32 GetTotalZoneCount() const { return TotalZoneCount; }
 
-	/** Full reset — used by AEnemyGameMode only. */
+	/** Full reset — used by AMinossGameMode only. */
 	UFUNCTION(BlueprintCallable, Category="Puzzle")
 	void Reset();
 

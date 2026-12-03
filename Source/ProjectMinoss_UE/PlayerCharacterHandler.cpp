@@ -5,6 +5,7 @@
 
 #include "GeneratorPuzzleActor.h"
 #include "NoiseMakerComponent.h"
+#include "HealthComponent.h"
 
 namespace
 {
@@ -53,6 +54,7 @@ APlayerCharacterHandler::APlayerCharacterHandler()
 	SpringArm->bDoCollisionTest = true;
 	
 	PhysicsHandle = CreateDefaultSubobject<UPhysicsHandleComponent>(TEXT("PhysicsHandle"));
+	Health = CreateDefaultSubobject<UHealthComponent>(TEXT("Health"));
 	
 	AddTickPrerequisiteComponent(GetMesh());// l'actor tick après l'anim
 	PhysicsHandle->AddTickPrerequisiteActor(this);
@@ -631,5 +633,19 @@ FText APlayerCharacterHandler::GetInteractionText() const
 void APlayerCharacterHandler::DeathPlayer()
 {
 	
+}
+
+UHealthComponent* APlayerCharacterHandler::GetHealth() const
+{
+	return Health;
+}
+
+void APlayerCharacterHandler::Kill_Implementation(AActor* Killer)
+{
+	DeathPlayer();   // gameplay-side death hook (still empty)
+	if (Health)
+	{
+		Health->Die(Killer);   // AMinossGameMode::HandlePlayerDied -> ResetGame
+	}
 }
 

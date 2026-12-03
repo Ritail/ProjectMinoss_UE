@@ -68,6 +68,25 @@ public:
     UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Patrol", meta=(ClampMin="0.1", Units="s", EditCondition="bPlayerAwarePatrol && bInterruptPatrolForPlayerArea"))
     float PlayerAreaCheckInterval = 0.5f;
 
+    // --- Save ---
+
+    /** Save to the current slot one frame after each puzzle zone is completed. */
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Save")
+    bool bAutosaveOnZoneCompleted = true;
+
+    /** Save to the current slot when a gameplay level is left or the game quits. */
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Save")
+    bool bSaveOnLevelExit = true;
+
+    /** On player death, reload the current slot instead of resetting the level to its start.
+     *  Falls back to the reset when the slot has never been saved. */
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Save")
+    bool bLoadLastSaveOnDeath = true;
+
+    /** Slot used when no game was started or loaded through the menu (e.g. Play in Editor). */
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Save")
+    FString DefaultSaveSlot = TEXT("Autosave");
+
     // --- Baseline enemy stats ---
     UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Stats", meta=(ClampMin="0.0"))
     float EnemyMoveSpeedWalk = 200.f;

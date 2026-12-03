@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Interactable.h"
+#include "SaveableActor.h"
 #include "KeyDataAsset.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -14,7 +15,8 @@ class UStaticMeshComponent;
 class UKeyDataAsset;
 
 UCLASS()
-class PROJECTMINOSS_UE_API AKeyHandler : public AActor, public IInteractable
+// ISaveableActor : une clé ramassée (détruite) ne réapparaît pas au chargement
+class PROJECTMINOSS_UE_API AKeyHandler : public AActor, public IInteractable, public ISaveableActor
 {
 	GENERATED_BODY()
 	

@@ -5,13 +5,14 @@
 #include "CoreMinimal.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/Actor.h"
+#include "SaveableActor.h"
 #include "CrateActor.generated.h"
 
 class UStaticMeshComponent;
 class USoundBase;
 
 UCLASS()
-class PROJECTMINOSS_UE_API ACrateActor : public AActor
+class PROJECTMINOSS_UE_API ACrateActor : public AActor, public ISaveableActor
 {
 	GENERATED_BODY()
 	
@@ -19,6 +20,9 @@ public:
 	// Sets default values for this actor's properties
 	ACrateActor();
 	virtual void OnConstruction(const FTransform& Transform) override;
+
+	// Sauvegarde : la position de la caisse est restaurée (les plaques se remettent à jour seules)
+	virtual bool ShouldSaveTransform_Implementation() const override { return true; }
 
 protected:
 	// Called when the game starts or when spawned

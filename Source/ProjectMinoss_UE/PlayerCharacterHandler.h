@@ -7,6 +7,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "EnhancedInputComponent.h"
 #include "Interactable.h"
+#include "Killable.h"
 #include "PhysicsEngine/PhysicsHandleComponent.h"
 #include "ProjectMinossCollision.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -14,9 +15,10 @@
 #include "GameFramework/Character.h"
 #include "PlayerCharacterHandler.generated.h"
 class AGeneratorPuzzleActor;
+class UHealthComponent;
 
 UCLASS()
-class PROJECTMINOSS_UE_API APlayerCharacterHandler : public ACharacter
+class PROJECTMINOSS_UE_API APlayerCharacterHandler : public ACharacter, public IKillable
 {
 	GENERATED_BODY()
 
@@ -27,11 +29,22 @@ public:
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
+	/** IKillable: the enemy calls this when its kill lands. Marks the player dead, which makes
+	 *  AMinossGameMode reset the game. */
+	virtual void Kill_Implementation(AActor* Killer) override;
+
+	UFUNCTION(BlueprintPure, Category="Health")
+	UHealthComponent* GetHealth() const;
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 	UPROPERTY(VisibleAnywhere, Category = "Grab")
 	TObjectPtr<UPhysicsHandleComponent> PhysicsHandle;
+
+	/** Death flag the game mode listens to. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Health")
+	TObjectPtr<UHealthComponent> Health;
 	
 	// --- Paramètres de dépose ---
 	UPROPERTY(EditAnywhere, Category="Grab|Drop") float DropTraceDistance = 500.f; // portée du raycast vers le sol

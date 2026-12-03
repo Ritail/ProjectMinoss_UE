@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Interactable.h"
+#include "SaveableActor.h"
 #include "GeneratorPuzzleActor.generated.h"
 
 class UStaticMeshComponent;
@@ -28,7 +29,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGeneratorRepaired);
  * Le widget ne fait qu'afficher ces valeurs.
  */
 UCLASS()
-class PROJECTMINOSS_UE_API AGeneratorPuzzleActor : public AActor, public IInteractable
+class PROJECTMINOSS_UE_API AGeneratorPuzzleActor : public AActor, public IInteractable, public ISaveableActor
 {
 	GENERATED_BODY()
 
@@ -161,6 +162,8 @@ private:
 	void ShowWidget();
 	void HideWidget();
 
+	// Sauvegardé : la réparation reprend où elle en était
+	UPROPERTY(SaveGame)
 	float Progress = 0.f;            // 0..1
 	float SpeedMultiplier = 1.f;
 	bool bRepairing = false;

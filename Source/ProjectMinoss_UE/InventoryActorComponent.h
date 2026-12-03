@@ -34,6 +34,10 @@ public:
 	void AddKey(FGameplayTag KeyTag);
 	void UseKey(FGameplayTag KeyTag);
 	bool HasKey(FGameplayTag KeyTag) const;
+
+	/** Save system: read all keys, and put them back on load (no OnKeyAdded broadcast). */
+	const FGameplayTagContainer& GetKeys() const { return Keys; }
+	void RestoreKeys(const FGameplayTagContainer& InKeys);
 	
 protected:
 

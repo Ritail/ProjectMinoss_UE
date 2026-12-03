@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Interactable.h"
+#include "SaveableActor.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/Actor.h"
 #include "ButtonActor.generated.h"
@@ -13,7 +14,7 @@ class UStaticMeshComponent;
 DECLARE_MULTICAST_DELEGATE(FOnButtonStateChanged);
 
 UCLASS()
-class PROJECTMINOSS_UE_API AButtonActor : public AActor, public IInteractable
+class PROJECTMINOSS_UE_API AButtonActor : public AActor, public IInteractable, public ISaveableActor
 {
 	GENERATED_BODY()
 	
@@ -21,6 +22,9 @@ public:
 	// Sets default values for this actor's properties
 	AButtonActor();
 	virtual void Interact_Implementation(AActor* InteractingActor) override;
+
+	// Sauvegarde : place le bouton sans animation et prévient le contrôleur de porte
+	virtual void OnAfterLoad_Implementation() override;
 	FOnButtonStateChanged OnStateChanged;
 
 	UFUNCTION(BlueprintCallable, BlueprintPure)
@@ -37,7 +41,7 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Button")
 	TObjectPtr<UBoxComponent> Trigger;
 	
-	UPROPERTY(VisibleAnywhere, Category = "State")
+	UPROPERTY(VisibleAnywhere, SaveGame, Category = "State")
 	bool bIsPressed = false;
 	UPROPERTY(EditAnywhere, Category = "State")
 	float PressedTranslate = 5.f;

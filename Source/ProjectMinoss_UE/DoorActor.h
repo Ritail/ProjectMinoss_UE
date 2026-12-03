@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "Interactable.h"
+#include "SaveableActor.h"
 #include "Components/TextRenderComponent.h"
 #include "KeyDataAsset.h"
 #include "Components/BoxComponent.h"
@@ -14,7 +15,7 @@ class UBoxComponent;
 class UStaticMeshComponent;
 
 UCLASS()
-class PROJECTMINOSS_UE_API ADoorActor : public AActor,public IInteractable
+class PROJECTMINOSS_UE_API ADoorActor : public AActor,public IInteractable, public ISaveableActor
 {
 	GENERATED_BODY()
 	
@@ -26,6 +27,9 @@ public:
 	virtual void Interact_Implementation(AActor* InteractingActor) override;
 	virtual FText GetInteractionText_Implementation() const override;
 	virtual void OnConstruction(const FTransform& Transform) override;
+
+	// Sauvegarde : bIsOpen est déjà marqué SaveGame ; au chargement on place la porte sans animation
+	virtual void OnAfterLoad_Implementation() override;
 
 protected:
 	// Called when the game starts or when spawned

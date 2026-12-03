@@ -174,6 +174,12 @@ void ADoorActor::OnInteractionTriggerEnd(UPrimitiveComponent* OverlappedComponen
 		);
 }
 
+void ADoorActor::OnAfterLoad_Implementation()
+{
+	CurrentYaw = bIsOpen ? OpenAngle : 0.f;
+	Hinge->SetRelativeRotation(FRotator(0.f, CurrentYaw, 0.f));
+}
+
 void ADoorActor::Open()
 {
 	if (bOpensWithKey)

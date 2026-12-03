@@ -37,6 +37,12 @@ void UInventoryActorComponent::UseKey(FGameplayTag KeyTag)
 	}
 }
 
+void UInventoryActorComponent::RestoreKeys(const FGameplayTagContainer& InKeys)
+{
+	// Chargement d'une sauvegarde : pas de message "clé ramassée"
+	Keys = InKeys;
+}
+
 bool UInventoryActorComponent::HasKey(FGameplayTag KeyTag) const
 {
 	return Keys.HasTagExact(KeyTag);

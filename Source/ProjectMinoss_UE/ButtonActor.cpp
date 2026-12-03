@@ -52,6 +52,13 @@ void AButtonActor::Interact_Implementation(AActor* InteractingActor)
 	SetPressed(true);
 }
 
+void AButtonActor::OnAfterLoad_Implementation()
+{
+	CurrentTranslate = bIsPressed ? PressedTranslate : 0.f;
+	ButtonMesh->SetRelativeLocation(InitialRelativeLocation + FVector(-CurrentTranslate, 0.f, 0.f));
+	OnStateChanged.Broadcast();
+}
+
 void AButtonActor::SetPressed(bool bNewPressed)
 {
 	if (bIsPressed == bNewPressed)
