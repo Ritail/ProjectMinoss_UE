@@ -13,6 +13,7 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "PlayerCharacterHandler.generated.h"
+class AGeneratorPuzzleActor;
 
 UCLASS()
 class PROJECTMINOSS_UE_API APlayerCharacterHandler : public ACharacter
@@ -22,12 +23,33 @@ class PROJECTMINOSS_UE_API APlayerCharacterHandler : public ACharacter
 public:
 	// Sets default values for this character's properties
 	APlayerCharacterHandler();
+	
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 	UPROPERTY(VisibleAnywhere, Category = "Grab")
 	TObjectPtr<UPhysicsHandleComponent> PhysicsHandle;
+	
+	// --- Paramètres de dépose ---
+	UPROPERTY(EditAnywhere, Category="Grab|Drop") float DropTraceDistance = 500.f; // portée du raycast vers le sol
+	UPROPERTY(EditAnywhere, Category="Grab|Drop") float DropSideStep      = 20.f;  // décalage à droite par essai (cm)
+	UPROPERTY(EditAnywhere, Category="Grab|Drop") int32 DropMaxSideSteps  = 10;    // nombre d'essais
+	UPROPERTY(EditAnywhere, Category="Grab|Drop") float DropClearance     = 2.f;   // marge au-dessus du sol (cm)
+
+	bool FindDropLocation(UPrimitiveComponent* Held, FVector& OutLocation);
+	bool IsSpotFree(UPrimitiveComponent* Held, const FVector& Location);
+	void TryRestorePawnCollision();
+
+	// Objets posés qui ignorent encore le Pawn
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> PendingRestore;
+	FTimerHandle RestoreTimer;
+	
+	// Plus la valeur est basse, plus la transition est lente
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crouch")
+	float CrouchCameraInterpSpeed = 8.f;
 
 public:	
 	// Called every frame
@@ -59,6 +81,8 @@ public:
 	TObjectPtr<UInputAction> GrabAction;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UInputAction> ThrowAction;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	TObjectPtr<UInputAction> SkillCheckAction;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Interaction", meta =
 	(AllowPrivateAccess = "true"))
@@ -78,9 +102,28 @@ public:
 	(AllowPrivateAccess = "true", ClampMin = "0"))
 	float ThrowSpeed = 1500.f;
 	
+	
+	UPROPERTY(VisibleInstanceOnly, Category = "Interaction")
+	bool bIsInteracting = false;
+	
+	UFUNCTION(BlueprintPure, Category = "Interaction")
+	bool IsInteracting() const { return bIsInteracting; }
+	
+	TWeakObjectPtr<AGeneratorPuzzleActor> CurrentGenerator;
+	
+	void StopInteracte();
+	void SubmitSkillCheck();
+
+	void BeginLockedInteraction(AActor* Target);
+	void EndLockedInteraction();
+
+	UFUNCTION()
+	void HandleGeneratorStopped(AGeneratorPuzzleActor* StoppedGenerator);
+	
 	// Fonctions d'input : pas de UFUNCTION (TP 1 ter, 2.2)
 	void Grab();
 	void Release();
+	void ReleaseAfterThrow();
 	void Throw();
 	
 	UFUNCTION()

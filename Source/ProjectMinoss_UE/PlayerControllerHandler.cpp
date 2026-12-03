@@ -69,22 +69,26 @@ void APlayerControllerHandler::HandleKeyUsed(FGameplayTag KeyTag)
 
 void APlayerControllerHandler::PauseSetup()
 {
-	if (IsPaused())
-	{
-		GEngine->RemoveOnScreenDebugMessage(1);
-		SetPause(false);
-	}
-	else
-	{
-		GEngine->AddOnScreenDebugMessage(
-			1,
-			30.0f,
-			FColor::Green,
-			TEXT("Jeu en pause - Appuyez sur P pour reprendre")
-		);
-
-		SetPause(true);
-	}
+	const bool bPaused = !IsPaused();
+	SetPause(bPaused);
+	// if (IsPaused())
+	// {
+	// 	GEngine->RemoveOnScreenDebugMessage(1);
+	// 	SetPause(false);
+	// }
+	// else
+	// {
+	// 	GEngine->AddOnScreenDebugMessage(
+	// 		1,
+	// 		30.0f,
+	// 		FColor::Green,
+	// 		TEXT("Jeu en pause - Appuyez sur P pour reprendre")
+	// 	);
+	//
+	// 	SetPause(true);
+	// }
+	
+	OnPauseChanged(bPaused);
 }
 
 void APlayerControllerHandler::SetupInputComponent()
