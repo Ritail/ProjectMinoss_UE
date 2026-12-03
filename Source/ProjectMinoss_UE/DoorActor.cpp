@@ -134,6 +134,14 @@ FText ADoorActor::GetInteractionText_Implementation() const
 	{
 		return FText::FromString(bIsOpen ? TEXT("Fermer") : TEXT("Verrouillée par une plaque"));
 	}
+
+	if (bIsDoorController)
+	{
+		if (!bIsOpen)
+		{
+			return FText::FromString(TEXT("Verrouillée par des Buttons"));
+		}
+	}
 	
 	return FText::FromString(bIsOpen ? TEXT("Fermer") : TEXT("Ouvrir"));
 }
