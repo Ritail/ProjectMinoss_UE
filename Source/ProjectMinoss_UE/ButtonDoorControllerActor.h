@@ -6,6 +6,7 @@
 #include "DoorActor.h"
 #include "ButtonActor.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "ButtonDoorControllerActor.generated.h"
 class ADoorActor;
 class AButtonActor;
@@ -28,6 +29,10 @@ protected:
 
 	UPROPERTY(EditInstanceOnly, Category="Puzzle")
 	TObjectPtr<ADoorActor> Door;
+
+	/** Zone complétée quand tous les boutons sont enfoncés. Vide : aucune zone. */
+	UPROPERTY(EditInstanceOnly, Category="Puzzle", meta=(Categories="Puzzle"))
+	FGameplayTag ZoneId;
 
 private:
 	void CheckButtons();

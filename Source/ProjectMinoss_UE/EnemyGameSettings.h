@@ -23,7 +23,7 @@ public:
     static UEnemyGameSettings* GetEnemyGameSettings() { return GetMutableDefault<UEnemyGameSettings>(); }
 
     // --- Zone configuration (source of truth for total count) ---
-    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Zones", meta=(Categories="Zone"))
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category="Zones", meta=(Categories="Puzzle"))
     TArray<FGameplayTag> ZoneIds;
 
     // --- Rage ---

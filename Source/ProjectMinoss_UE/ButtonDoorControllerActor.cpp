@@ -2,6 +2,7 @@
 
 
 #include "ButtonDoorControllerActor.h"
+#include "PuzzleZoneSubsystem.h"
 
 // Sets default values
 AButtonDoorControllerActor::AButtonDoorControllerActor()
@@ -25,7 +26,8 @@ void AButtonDoorControllerActor::BeginPlay()
 
 void AButtonDoorControllerActor::CheckButtons()
 {
-	if (!Door || Buttons.Num() == 0)
+	// Pas de porte : la zone peut quand même être complétée
+	if (Buttons.Num() == 0)
 	{
 		return;
 	}
@@ -45,7 +47,19 @@ void AButtonDoorControllerActor::CheckButtons()
 		bDoorOpened = bAllPressed;
 		if (bDoorOpened)
 		{
-			Door->Open();
+			if (Door)
+			{
+				Door->Open();
+			}
+
+			// Puzzle terminé (les boutons ne peuvent plus être relâchés)
+			if (ZoneId.IsValid())
+			{
+				if (UPuzzleZoneSubsystem* Zones = GetWorld()->GetSubsystem<UPuzzleZoneSubsystem>())
+				{
+					Zones->MarkZoneCompleted(ZoneId);
+				}
+			}
 		}
 	}
 }

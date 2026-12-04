@@ -179,7 +179,11 @@ The old `AEnemyGameMode` and `ALoanGameModeBase` files are empty stubs that can 
 
 **TestCharacter.h / .cpp.** A minimal test player that implements `IKillable` and the team interface (team 1, the player team) and emits footstep noise on a timer while it moves. Its footsteps use `UPawnNoiseEmitterComponent::MakeNoise`, which feeds the old PawnSensing system, not AI Perception. See section 7.
 
-**GeneratorPuzzleActor.h / .cpp.** A puzzle actor with a repair skill check. A failed check reports a noise at the generator with `FailNoiseLoudness` (1.0) and `FailNoiseRange` (3000), blaming the repairing player as the instigator.
+**PressurePlateControllerActor.h / .cpp.** Groups pressure plates into one puzzle. It listens to each plate's `OnStateChanged`, and the first time all plates are pressed together it completes its `ZoneId`. Plates expose `IsPressed` and `OnStateChanged` for it. It does not save anything itself: once the zone is completed, the zone subsystem and the save file hold that fact.
+
+**ButtonDoorControllerActor.h / .cpp.** Opens its door and completes its `ZoneId` when all its buttons are pressed.
+
+**GeneratorPuzzleActor.h / .cpp.** A puzzle actor with a repair skill check. When the repair reaches 100% it completes its `ZoneId`. A failed check reports a noise at the generator with `FailNoiseLoudness` (1.0) and `FailNoiseRange` (3000), blaming the repairing player as the instigator.
 
 ### 4.10 Module and build files
 
@@ -404,7 +408,13 @@ Every branch that changes state needs the Update State Tag service, because the 
 
 ### 6.13 Complete zones during play
 
-Anything in the level that solves a puzzle should call `MarkZoneCompleted` on the zone subsystem with the zone's tag. Blueprints can call the same function, since it is exposed as BlueprintCallable.
+Each puzzle completes its zone itself by calling `MarkZoneCompleted` on the zone subsystem with its zone's tag. Set the tag per instance in the level, in the puzzle's **Zone Id** property, using one of the tags from the zone list in Enemy Game Settings (`Puzzle.Generator`, `Puzzle.PressurePlate`, `Puzzle.Switches`). The patrol points of that area must carry the same tag. Leaving Zone Id empty means the puzzle completes nothing.
+
+- **Generator** (`AGeneratorPuzzleActor`): completes its zone when its repair reaches 100%. One generator is one zone.
+- **Buttons** (`AButtonDoorControllerActor`): completes its zone when all its buttons are pressed. Buttons cannot be released, so this happens once. The door is optional.
+- **Pressure plates** (`APressurePlateControllerActor`): place one controller per puzzle and add its plates to **Plates**. The zone is completed the first time every plate is pressed at the same time, and stays completed if crates are removed later. Each plate still opens and closes its own Target Door as before.
+
+Completing a zone cannot be undone. Blueprints can call `MarkZoneCompleted` too, since it is BlueprintCallable. To test without solving a puzzle, use the console command `Debug_CompleteZone Puzzle.Generator`.
 
 ### 6.14 Make objects noisy
 

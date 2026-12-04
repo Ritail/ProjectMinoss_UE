@@ -3,6 +3,7 @@
 #include "GeneratorPuzzleActor.h"
 
 #include "SkillCheckWidget.h"
+#include "PuzzleZoneSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -116,6 +117,15 @@ void AGeneratorPuzzleActor::CompleteRepair()
 
 	StopRepair();
 	OnRepaired.Broadcast();
+
+	// Puzzle terminé : la zone est complétée pour de bon
+	if (ZoneId.IsValid())
+	{
+		if (UPuzzleZoneSubsystem* Zones = GetWorld()->GetSubsystem<UPuzzleZoneSubsystem>())
+		{
+			Zones->MarkZoneCompleted(ZoneId);
+		}
+	}
 }
 
 void AGeneratorPuzzleActor::Tick(float DeltaTime)

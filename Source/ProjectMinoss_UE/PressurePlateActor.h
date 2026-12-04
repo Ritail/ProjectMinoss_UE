@@ -12,6 +12,8 @@ class UBoxComponent;
 class UStaticMeshComponent;
 class ADoorActor;
 
+DECLARE_MULTICAST_DELEGATE(FOnPlateStateChanged);
+
 UCLASS()
 class PROJECTMINOSS_UE_API APressurePlateActor : public AActor
 {
@@ -20,6 +22,12 @@ class PROJECTMINOSS_UE_API APressurePlateActor : public AActor
 public:	
 	// Sets default values for this actor's properties
 	APressurePlateActor();
+
+	/** Diffusé quand la plaque s'enfonce ou remonte (APressurePlateControllerActor l'écoute). */
+	FOnPlateStateChanged OnStateChanged;
+
+	UFUNCTION(BlueprintPure, Category = "Plate")
+	bool IsPressed() const { return bIsPressed; }
 
 protected:
 	// Called when the game starts or when spawned

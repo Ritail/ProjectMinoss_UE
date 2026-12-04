@@ -73,6 +73,8 @@ void APressurePlateActor::UpdatePressure()
 			TargetDoor->Close();
 		}
 	}
+
+	OnStateChanged.Broadcast();
 }
 
 float APressurePlateActor::ComputeMassOnPlate() const

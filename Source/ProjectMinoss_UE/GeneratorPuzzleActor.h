@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "Interactable.h"
 #include "SaveableActor.h"
+#include "GameplayTagContainer.h"
 #include "GeneratorPuzzleActor.generated.h"
 
 class UStaticMeshComponent;
@@ -148,6 +149,11 @@ protected:
 	/** Portée max du bruit pour l'IA (0 = illimitée, gérée par la config Hearing de l'IA). */
 	UPROPERTY(EditAnywhere, Category = "Generator|Feedback", meta = (ClampMin = "0.0"))
 	float FailNoiseRange = 3000.f;
+
+	// ---------- Puzzle ----------
+	/** Zone complétée quand ce générateur est réparé (Rage, patrouille, sauvegarde). Vide : aucune zone. */
+	UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Generator|Puzzle", meta = (Categories = "Puzzle"))
+	FGameplayTag ZoneId;
 
 private:
 	void StartRepair(AActor* InRepairer);
