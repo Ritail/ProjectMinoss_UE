@@ -47,7 +47,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Button")
 	TObjectPtr<UPushButtonDataAsset> ButtonData;
 	
-	UPROPERTY(VisibleAnywhere, Category = "State")
 	UPROPERTY(VisibleAnywhere, SaveGame, Category = "State")
 	bool bIsPressed = false;
 	UPROPERTY(EditAnywhere, Category = "State")
