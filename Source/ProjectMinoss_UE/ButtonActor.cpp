@@ -77,7 +77,7 @@ void AButtonActor::OnAfterLoad_Implementation()
 {
 	CurrentTranslate = bIsPressed ? PressedTranslate : 0.f;
 	ButtonMesh->SetRelativeLocation(InitialRelativeLocation + FVector(-CurrentTranslate, 0.f, 0.f));
-	OnStateChanged.Broadcast();
+	// Pas d'appel au contrôleur : sa progression est restaurée par sa propre sauvegarde
 }
 
 void AButtonActor::SetPressed(bool bNewPressed)
@@ -89,7 +89,7 @@ void AButtonActor::SetPressed(bool bNewPressed)
 
 	bIsPressed = bNewPressed;
 
-	if (bIsPressed)
+	if (bIsPressed && Controller)
 	{
 		Controller->CheckButtons(this);
 	}

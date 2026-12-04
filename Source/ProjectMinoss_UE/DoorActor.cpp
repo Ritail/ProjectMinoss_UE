@@ -217,8 +217,16 @@ void ADoorActor::OnInteractionTriggerEnd(UPrimitiveComponent* OverlappedComponen
 
 void ADoorActor::OnAfterLoad_Implementation()
 {
-	CurrentYaw = bIsOpen ? OpenAngle : 0.f;
-	Hinge->SetRelativeRotation(FRotator(0.f, CurrentYaw, 0.f));
+	// Place la porte directement dans son état chargé, sans animation
+	if (bIsOpenRotate)
+	{
+		CurrentYaw = bIsOpen ? OpenAngle : 0.f;
+		Hinge->SetRelativeRotation(FRotator(0.f, CurrentYaw, 0.f));
+	}
+	else
+	{
+		Hinge->SetRelativeLocation(ClosedLocation + FVector(0.f, 0.f, bIsOpen ? OpenHeight : 0.f));
+	}
 }
 
 void ADoorActor::Open()

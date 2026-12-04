@@ -28,7 +28,6 @@ public:
 
 	// Sauvegarde : place le bouton sans animation et prévient le contrôleur de porte
 	virtual void OnAfterLoad_Implementation() override;
-	FOnButtonStateChanged OnStateChanged;
 
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	bool IsPressed() const { return bIsPressed; }

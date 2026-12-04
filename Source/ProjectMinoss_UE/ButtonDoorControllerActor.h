@@ -8,12 +8,13 @@
 #include "PlayerControllerHandler.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "SaveableActor.h"
 #include "ButtonDoorControllerActor.generated.h"
 class ADoorActor;
 class AButtonActor;
 
 UCLASS()
-class PROJECTMINOSS_UE_API AButtonDoorControllerActor : public AActor
+class PROJECTMINOSS_UE_API AButtonDoorControllerActor : public AActor, public ISaveableActor
 {
 	GENERATED_BODY()
 	
@@ -38,7 +39,11 @@ protected:
 
 private:
 
+	// Sauvegardés : une séquence commencée reprend au bon bouton après un chargement
+	UPROPERTY(SaveGame)
 	int32 ButtonIndex = 0;
+
+	UPROPERTY(SaveGame)
 	bool bDoorOpened = false;
 
 };

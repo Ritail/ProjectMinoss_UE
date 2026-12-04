@@ -19,8 +19,8 @@ void AButtonDoorControllerActor::BeginPlay()
 
 void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
 {
-	// Pas de porte : la zone peut quand même être complétée
-	if (Buttons.Num() == 0)
+	// Séquence déjà terminée, ou index hors limites : rien à faire
+	if (bDoorOpened || !Buttons.IsValidIndex(ButtonIndex))
 	{
 		return;
 	}
@@ -31,12 +31,25 @@ void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
 
 		if (ButtonIndex >= Buttons.Num())
 		{
+			// Puzzle terminé : tous les boutons enfoncés dans l'ordre
 			bDoorOpened = true;
-			Door->Open();
+			if (Door)
+			{
+				Door->Open();
+			}
 			if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(
 		UGameplayStatics::GetPlayerController(this, 0)))
 			{
 				PC->ShowHUDMessage(FText::FromString(TEXT("Porte Ouverte")), 3.f);
+			}
+
+			// La zone est complétée pour de bon (Rage, patrouille, sauvegarde)
+			if (ZoneId.IsValid())
+			{
+				if (UPuzzleZoneSubsystem* Zones = GetWorld()->GetSubsystem<UPuzzleZoneSubsystem>())
+				{
+					Zones->MarkZoneCompleted(ZoneId);
+				}
 			}
 		}
 	}
@@ -47,19 +60,6 @@ void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
 		UGameplayStatics::GetPlayerController(this, 0)))
 		{
 			PC->ShowHUDMessage(FText::FromString(TEXT("Pas le bon Button")), 3.f);
-			if (Door)
-			{
-				Door->Open();
-			}
-
-			// Puzzle terminé (les boutons ne peuvent plus être relâchés)
-			if (ZoneId.IsValid())
-			{
-				if (UPuzzleZoneSubsystem* Zones = GetWorld()->GetSubsystem<UPuzzleZoneSubsystem>())
-				{
-					Zones->MarkZoneCompleted(ZoneId);
-				}
-			}
 		}
 	}
 }
