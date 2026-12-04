@@ -593,9 +593,14 @@ void AEnemyAIController::HearForcedNoise(FVector Location, EForcedNoiseMode Mode
     // patrol step to finish, whatever Observer Aborts the Investigate decorator uses.
     // Not while chasing or searching: those branches outrank Investigate anyway, and restarting
     // would cancel a kill in progress. (Summon has already cleared both above.)
-    if (!IsPursuing() && !BB->IsVectorValueSet(BBKeys::LastKnownLocation))
+    // Never while the tree is stopped (stun) or paused (rage roar): RestartTree would resume it
+    // and cut the stun or the roar short. The tree re-evaluates on its own when it starts again.
+    const UStatusEffectComponent* Status = GetEnemyCharacter() ? GetEnemyCharacter()->GetStatusComponent() : nullptr;
+    const bool bStunned = Status && Status->HasStatus(EnemyTags::Status_Stunned);
+    if (!bStunned && !IsPursuing() && !BB->IsVectorValueSet(BBKeys::LastKnownLocation))
     {
-        if (UBehaviorTreeComponent* BTComp = Cast<UBehaviorTreeComponent>(BrainComponent))
+        UBehaviorTreeComponent* BTComp = Cast<UBehaviorTreeComponent>(BrainComponent);
+        if (BTComp && BTComp->IsRunning() && !BTComp->IsPaused())
         {
             BTComp->RestartTree();
         }
