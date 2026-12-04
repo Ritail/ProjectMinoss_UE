@@ -40,8 +40,6 @@ void ACrateActor::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 	const float Impulse = NormalImpulse.Size();
 	// Pour régler les seuils : décommentez, posez, lâchez et lancez une caisse
 
-	// UE_LOGFMT(LogTemp, Log, "{0} : impulsion {1}", GetName(),Impulse);
-
 	if (Impulse < MinImpactImpulse)
 	{
 

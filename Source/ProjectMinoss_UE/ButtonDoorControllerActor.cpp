@@ -15,6 +15,7 @@ AButtonDoorControllerActor::AButtonDoorControllerActor()
 void AButtonDoorControllerActor::BeginPlay()
 {
 	Super::BeginPlay();
+	ButtonIndex = 0;
 }
 
 void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
@@ -37,10 +38,11 @@ void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
 			{
 				Door->Open();
 			}
+			
 			if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(
 		UGameplayStatics::GetPlayerController(this, 0)))
 			{
-				PC->ShowHUDMessage(FText::FromString(TEXT("Porte Ouverte")), 3.f);
+				PC->ShowHUDMessage(FText::FromString(TEXT("Tache Termine")), 3.f);
 			}
 
 			// La zone est complétée pour de bon (Rage, patrouille, sauvegarde)
@@ -59,7 +61,7 @@ void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
 		if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(
 		UGameplayStatics::GetPlayerController(this, 0)))
 		{
-			PC->ShowHUDMessage(FText::FromString(TEXT("Pas le bon Button")), 3.f);
+			PC->ShowHUDMessage(FText::FromString(TEXT("Pas le bon ordre de Button")), 3.f);
 		}
 	}
 }

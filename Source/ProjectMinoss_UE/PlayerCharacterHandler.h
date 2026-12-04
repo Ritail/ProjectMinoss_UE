@@ -105,8 +105,6 @@ public:
 	TObjectPtr<UInputAction> ThrowAction;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
 	TObjectPtr<UInputAction> SkillCheckAction;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
-	TObjectPtr<UInputAction> TestAcion;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Interaction", meta =
 	(AllowPrivateAccess = "true"))
