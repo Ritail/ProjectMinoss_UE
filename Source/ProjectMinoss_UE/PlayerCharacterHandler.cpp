@@ -122,7 +122,6 @@ void APlayerCharacterHandler::SetupPlayerInputComponent(UInputComponent* PlayerI
 		Input->BindAction(CrouchAction, ETriggerEvent::Triggered,this,&APlayerCharacterHandler::PlayerCrouch);
 		Input->BindAction(InteractAction, ETriggerEvent::Started,   this, &APlayerCharacterHandler::Interacte);
 		Input->BindAction(InteractAction, ETriggerEvent::Completed, this, &APlayerCharacterHandler::StopInteracte);
-		Input->BindAction(TestAcion,ETriggerEvent::Triggered,this,&APlayerCharacterHandler::DeathPlayer);
 		
 		if (SkillCheckAction)
 		{

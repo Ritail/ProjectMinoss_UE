@@ -25,7 +25,6 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnGeneratorSkillCheckResolved, bool
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGeneratorRepaired);
 
 /**
- * Générateur façon Dead by Daylight :
  * le joueur maintient la touche d'interaction pour réparer, et des skill checks apparaissent
  * aléatoirement. Réussite = réparation plus rapide. Échec = progression perdue + gros bruit (entendu par l'IA).
  *
