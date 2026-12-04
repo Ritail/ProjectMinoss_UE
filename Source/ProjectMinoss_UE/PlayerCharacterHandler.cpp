@@ -65,7 +65,11 @@ APlayerCharacterHandler::APlayerCharacterHandler()
 void APlayerCharacterHandler::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
+	if (Health)
+	{
+		Health->OnRevived.AddUniqueDynamic(this, &APlayerCharacterHandler::HandleRevived);
+	}
 }
 
 // Called every frame
@@ -162,7 +166,7 @@ void APlayerCharacterHandler::SetupPlayerInputComponent(UInputComponent* PlayerI
 
 void APlayerCharacterHandler::PlayerMovement(const FInputActionValue& Value)
 {
-	if (bIsInteracting)
+	if (bIsInteracting || bMovementLocked)
 	{
 		return;
 	}
@@ -211,7 +215,7 @@ void APlayerCharacterHandler::PlayerLook(const FInputActionValue& Value)
 
 void APlayerCharacterHandler::PlayerCrouch(const FInputActionValue& Value)
 {
-	if (bIsInteracting)
+	if (bIsInteracting || bMovementLocked)
 	{
 		return;
 	}
@@ -296,7 +300,7 @@ bool APlayerCharacterHandler::TraceFromCamera(float Range, FHitResult& OutHit) c
 
 void APlayerCharacterHandler::Interacte()
 {
-	if (bIsInteracting)
+	if (bIsInteracting || bMovementLocked)
 	{
 		return;
 	}
@@ -390,6 +394,11 @@ void APlayerCharacterHandler::EndLockedInteraction()
 
 void APlayerCharacterHandler::Grab()
 {
+	if (bMovementLocked)
+	{
+		return;
+	}
+
 	// Le même bouton attrape et pose
 	if (PhysicsHandle->GetGrabbedComponent())
 	{
@@ -479,7 +488,7 @@ void APlayerCharacterHandler::Release()
 
 void APlayerCharacterHandler::Throw()
 {
-	if (bIsInteracting)
+	if (bIsInteracting || bMovementLocked)
 	{
 		return;
 	}
@@ -646,8 +655,57 @@ UHealthComponent* APlayerCharacterHandler::GetHealth() const
 	return Health;
 }
 
+void APlayerCharacterHandler::OnKillStarted_Implementation(AActor* Killer)
+{
+	SetMovementLocked(true);
+}
+
+void APlayerCharacterHandler::OnKillCancelled_Implementation(AActor* Killer)
+{
+	// Mort entre-temps : on reste bloqué jusqu'au rechargement / reset
+	if (Health && Health->IsDead())
+	{
+		return;
+	}
+	SetMovementLocked(false);
+}
+
+void APlayerCharacterHandler::HandleRevived()
+{
+	SetMovementLocked(false);
+}
+
+void APlayerCharacterHandler::SetMovementLocked(bool bLocked)
+{
+	if (bMovementLocked == bLocked)
+	{
+		return;
+	}
+	bMovementLocked = bLocked;
+
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	if (bLocked)
+	{
+		// Lâche tout : réparation en cours et objet tenu
+		StopInteracte();
+		if (PhysicsHandle->GetGrabbedComponent())
+		{
+			Release();
+		}
+
+		// Arrêt net, et plus aucun déplacement (marche, saut, chute contrôlée)
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	else
+	{
+		Movement->SetMovementMode(MOVE_Walking);
+	}
+}
+
 void APlayerCharacterHandler::Kill_Implementation(AActor* Killer)
 {
+	SetMovementLocked(true);   // aussi sans montage de mise à mort
 	DeathPlayer();   // gameplay-side death hook (still empty)
 	if (Health)
 	{

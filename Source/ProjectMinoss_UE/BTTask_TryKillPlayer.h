@@ -39,6 +39,9 @@ class PROJECTMINOSS_UE_API UBTTask_TryKillPlayer : public UBTTaskNode
 	void OnKillMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 
 	bool IsInKillRange(const APawn* EnemyPawn, const AActor* Target) const;
+	static bool IsKillable(const AActor* Actor);
+	/** Releases a target that was told the kill started but will not die. */
+	static void CancelKill(AActor* Target, APawn* EnemyPawn);
 	void ExecuteKill(AActor* Target, APawn* EnemyPawn);
 	void UnbindMontageDelegate();
 	void ResetCache();

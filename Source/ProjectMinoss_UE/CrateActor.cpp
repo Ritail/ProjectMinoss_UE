@@ -19,6 +19,18 @@ ACrateActor::ACrateActor()
 	// Pour la plaque de pression (étape 4)
 	Mesh->SetGenerateOverlapEvents(true);
 	Mesh->SetNotifyRigidBodyCollision(true);
+	// Les caisses bougent (physique) : elles ne doivent pas trouer le navmesh.
+	// Sinon chaque caisse découpe le maillage à sa position d'édition et l'IA ne trouve plus de chemin.
+	Mesh->SetCanEverAffectNavigation(false);
+
+	// Bruit pour l'ennemi. Réglages d'origine de la caisse : son dès 150 cm/s de choc
+	// (3000 d'impulsion à 20 kg), volume max à 2000 cm/s (40000 à 20 kg), mais indépendants de la masse.
+	Noise = CreateDefaultSubobject<UNoiseMakerComponent>(TEXT("Noise"));
+	Noise->MinImpactSpeed = 150.f;
+	Noise->LoudImpactSpeed = 2000.f;
+	Noise->NoiseCooldown = 0.2f;
+	// Une caisse renversée ou poussée par le joueur est mise sur son compte
+	Noise->Attribution = ENoiseAttribution::LastHandler;
 }
 
 void ACrateActor::OnConstruction(const FTransform& Transform)
@@ -33,6 +45,12 @@ void ACrateActor::BeginPlay()
 {
 	Super::BeginPlay();
 	Mesh->OnComponentHit.AddDynamic(this, &ACrateActor::OnMeshHit);
+
+	// Le son réglé sur la caisse passe au composant, qui le joue avec le bruit
+	if (Noise && !Noise->ImpactSound)
+	{
+		Noise->ImpactSound = ImpactSound;
+	}
 }
 
 void ACrateActor::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
@@ -47,19 +65,7 @@ void ACrateActor::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 
 		return; // une caisse posée produit des hits faibles à chaque frame
 	}
-	// Un délai entre deux sons, sinon un choc en plusieurs contactssonne plusieurs fois
-
-	const float Now = GetWorld()->GetTimeSeconds();
-	if (ImpactSound && Now - LastSoundTime > SoundCooldown)
-	{
-		const float Volume = FMath::GetMappedRangeValueClamped(FVector2D(MinImpactImpulse, MaxImpactImpulse),
-			FVector2D(0.2f, 1.f), Impulse);
-		
-		UGameplayStatics::PlaySoundAtLocation(this, ImpactSound,Hit.ImpactPoint, Volume);
-		
-
-		LastSoundTime = Now;
-	}
+	// Le son et le bruit pour l'ennemi sont gérés par le composant Noise
 	
 	// Sans UHealthComponent sur l'autre acteur, l'appel ne fait rien
 	if (OtherActor && OtherActor != this)
@@ -71,7 +77,11 @@ void ACrateActor::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 	}
 	if (bFragile && Impulse >= BreakImpulse)
 	{
-
+		// La casse s'entend toujours, même si le composant n'a pas encore traité ce choc
+		if (Noise)
+		{
+			Noise->MakeNoiseHere(1.f, ImpactSound);
+		}
 		Destroy();
 	}
 }

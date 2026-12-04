@@ -37,18 +37,17 @@ protected:
 
 	"bFragile", ClampMin = "0"))
 	float BreakImpulse = 25000.f;
+	// Son d'impact : joué par le composant Noise (le joueur l'entend, l'ennemi aussi)
 	UPROPERTY(EditDefaultsOnly, Category = "Crate|Sound")
 	TObjectPtr<USoundBase> ImpactSound;
-	// En dessous : contact au repos, rien ne se passe
-	UPROPERTY(EditDefaultsOnly, Category = "Crate|Sound", meta =(ClampMin = "0"))
+	// En dessous : contact au repos, pas de dégâts ni de casse
+	UPROPERTY(EditDefaultsOnly, Category = "Crate|Damage", meta =(ClampMin = "0"))
 	float MinImpactImpulse = 3000.f;
-	// Au-dessus : volume maximal
-	UPROPERTY(EditDefaultsOnly, Category = "Crate|Sound", meta =(ClampMin = "0"))
-	float MaxImpactImpulse = 40000.f;
-	UPROPERTY(EditDefaultsOnly, Category = "Crate|Sound", meta =
 
-	(ClampMin = "0", Units = "s"))
-	float SoundCooldown = 0.2f;
+	// Bruit entendu par l'ennemi : impacts, glissements quand on la pousse, casse.
+	// Seuils, son et attribution se règlent sur ce composant dans le Blueprint.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Crate|Sound")
+	TObjectPtr<UNoiseMakerComponent> Noise;
 	// Utilisé seulement si l'acteur touché a un UHealthComponent (TP 5 bis, Défi 4)
 
 	UPROPERTY(EditDefaultsOnly, Category = "Crate|Damage", meta = (ClampMin = "0"))
@@ -61,7 +60,6 @@ private:
 	UPrimitiveComponent* OtherComp, FVector NormalImpulse, const
 
 	FHitResult& Hit);
-	float LastSoundTime = -1000.f;
 	
 	UPROPERTY(VisibleAnywhere, Category = "Crate")
 	TObjectPtr<UStaticMeshComponent> Mesh;

@@ -34,6 +34,15 @@ public:
 	 *  AMinossGameMode reset the game. */
 	virtual void Kill_Implementation(AActor* Killer) override;
 
+	/** IKillable : l'ennemi commence sa mise à mort, le joueur ne peut plus bouger. */
+	virtual void OnKillStarted_Implementation(AActor* Killer) override;
+
+	/** IKillable : la mise à mort a échoué (ennemi étourdi, reset...), le joueur peut rebouger. */
+	virtual void OnKillCancelled_Implementation(AActor* Killer) override;
+
+	UFUNCTION(BlueprintPure, Category = "Interaction")
+	bool IsMovementLocked() const { return bMovementLocked; }
+
 	UFUNCTION(BlueprintPure, Category="Health")
 	UHealthComponent* GetHealth() const;
 
@@ -134,6 +143,17 @@ public:
 	bool IsInteracting() const { return bIsInteracting; }
 	
 	TWeakObjectPtr<AGeneratorPuzzleActor> CurrentGenerator;
+
+	// Bloqué pendant la mise à mort et après la mort : pas de déplacement, saut, accroupi ni interaction.
+	// La caméra reste libre.
+	UPROPERTY(VisibleInstanceOnly, Category = "Interaction")
+	bool bMovementLocked = false;
+
+	void SetMovementLocked(bool bLocked);
+
+	// Reset sans sauvegarde : HealthComponent::Revive rend le contrôle
+	UFUNCTION()
+	void HandleRevived();
 	
 	void StopInteracte();
 	void SubmitSkillCheck();

@@ -82,6 +82,9 @@ protected:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 	                           FActorComponentTickFunction* ThisTickFunction) override;
 
+public:
+	// Settings are public so an owner can set defaults in its constructor (see ACrateActor).
+
 	// --- General ---
 
 	/** Hard cap on how far the noise carries (cm). 0 = only limited by the enemy's hearing range x loudness. */

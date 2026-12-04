@@ -27,7 +27,7 @@ EBTNodeResult::Type UBTTask_TryKillPlayer::ExecuteTask(
 
     UBlackboardComponent* BB = OwnerComp.GetBlackboardComponent();
     AActor* Target = BB ? Cast<AActor>(BB->GetValueAsObject(BBKeys::TargetActor)) : nullptr;
-    if (!Target || !Cast<IKillable>(Target)) return EBTNodeResult::Failed;
+    if (!Target || !IsKillable(Target)) return EBTNodeResult::Failed;
 
     if (!IsInKillRange(Enemy, Target)) return EBTNodeResult::Failed;
 
@@ -59,6 +59,9 @@ EBTNodeResult::Type UBTTask_TryKillPlayer::ExecuteTask(
         return EBTNodeResult::Succeeded;
     }
 
+    // The kill sequence has started: the target stops moving until it dies or the kill is cancelled.
+    IKillable::Execute_OnKillStarted(Target, Enemy);
+
     return EBTNodeResult::InProgress;
 }
 
@@ -67,6 +70,9 @@ EBTNodeResult::Type UBTTask_TryKillPlayer::AbortTask(
 {
     // Unbind first, so stopping the montage below cannot finish this task.
     UnbindMontageDelegate();
+
+    // A kill in progress will not land: free the target (stun, reset, higher-priority branch).
+    CancelKill(CachedTarget.Get(), OwnerComp.GetAIOwner() ? OwnerComp.GetAIOwner()->GetPawn() : nullptr);
 
     if (KillMontage)
     {
@@ -115,6 +121,10 @@ void UBTTask_TryKillPlayer::OnKillMontageEnded(UAnimMontage* Montage, bool bInte
     {
         ExecuteKill(Target, EnemyPawn);
     }
+    else
+    {
+        CancelKill(Target, EnemyPawn);
+    }
 }
 
 bool UBTTask_TryKillPlayer::IsInKillRange(const APawn* EnemyPawn, const AActor* Target) const
@@ -124,11 +134,25 @@ bool UBTTask_TryKillPlayer::IsInKillRange(const APawn* EnemyPawn, const AActor* 
         <= FMath::Square(KillRange);
 }
 
+bool UBTTask_TryKillPlayer::IsKillable(const AActor* Actor)
+{
+    // Works whether IKillable is implemented in C++ or in Blueprint (Cast<IKillable> misses the latter).
+    return Actor && Actor->GetClass()->ImplementsInterface(UKillable::StaticClass());
+}
+
 void UBTTask_TryKillPlayer::ExecuteKill(AActor* Target, APawn* EnemyPawn)
 {
-    if (Target && Cast<IKillable>(Target))
+    if (IsKillable(Target))
     {
         IKillable::Execute_Kill(Target, EnemyPawn);
+    }
+}
+
+void UBTTask_TryKillPlayer::CancelKill(AActor* Target, APawn* EnemyPawn)
+{
+    if (IsKillable(Target))
+    {
+        IKillable::Execute_OnKillCancelled(Target, EnemyPawn);
     }
 }
 
