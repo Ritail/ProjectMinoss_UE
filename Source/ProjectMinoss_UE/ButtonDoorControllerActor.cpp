@@ -2,6 +2,7 @@
 
 
 #include "ButtonDoorControllerActor.h"
+#include "ButtonActor.h"
 #include "PuzzleZoneSubsystem.h"
 
 // Sets default values
@@ -14,17 +15,9 @@ AButtonDoorControllerActor::AButtonDoorControllerActor()
 void AButtonDoorControllerActor::BeginPlay()
 {
 	Super::BeginPlay();
-	
-	for (AButtonActor* Button : Buttons)
-	{
-		if (Button)
-		{
-			Button->OnStateChanged.AddUObject(this, &AButtonDoorControllerActor::CheckButtons);
-		}
-	}
 }
 
-void AButtonDoorControllerActor::CheckButtons()
+void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
 {
 	// Pas de porte : la zone peut quand même être complétée
 	if (Buttons.Num() == 0)
@@ -32,21 +25,28 @@ void AButtonDoorControllerActor::CheckButtons()
 		return;
 	}
 
-	bool bAllPressed = true;
-	for (const AButtonActor* Button : Buttons)
+	if (Buttons[ButtonIndex] == PressedButton)
 	{
-		if (!Button || !Button->IsPressed())
+		++ButtonIndex;
+
+		if (ButtonIndex >= Buttons.Num())
 		{
-			bAllPressed = false;
-			break;
+			bDoorOpened = true;
+			Door->Open();
+			if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(
+		UGameplayStatics::GetPlayerController(this, 0)))
+			{
+				PC->ShowHUDMessage(FText::FromString(TEXT("Porte Ouverte")), 3.f);
+			}
 		}
 	}
-	
-	if (bAllPressed != bDoorOpened)
+	else
 	{
-		bDoorOpened = bAllPressed;
-		if (bDoorOpened)
+		PressedButton->ResetButton();
+		if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(
+		UGameplayStatics::GetPlayerController(this, 0)))
 		{
+			PC->ShowHUDMessage(FText::FromString(TEXT("Pas le bon Button")), 3.f);
 			if (Door)
 			{
 				Door->Open();

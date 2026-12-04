@@ -2,6 +2,7 @@
 
 
 #include "ButtonActor.h"
+#include "ButtonDoorControllerActor.h"
 
 // Sets default values
 AButtonActor::AButtonActor()
@@ -30,7 +31,27 @@ void AButtonActor::BeginPlay()
 {
 	Super::BeginPlay();
 	InitialRelativeLocation = ButtonMesh->GetRelativeLocation();
+}
+
+void AButtonActor::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	if (!ButtonData)
+	{
+		return;
+	}
 	
+	if (ButtonData->Mesh)
+	{
+		ButtonMesh->SetStaticMesh(ButtonData->Mesh);
+	}
+	
+	// Copie modifiable du matériau, propre à cette clé
+	if (UMaterialInstanceDynamic* Material = ButtonMesh->CreateDynamicMaterialInstance(0))
+	{
+		Material->SetVectorParameterValue(TEXT("Color"), ButtonData->Color);
+	}
 }
 
 // Called every frame
@@ -67,6 +88,15 @@ void AButtonActor::SetPressed(bool bNewPressed)
 	}
 
 	bIsPressed = bNewPressed;
-	OnStateChanged.Broadcast();
+
+	if (bIsPressed)
+	{
+		Controller->CheckButtons(this);
+	}
+}
+
+void AButtonActor::ResetButton()
+{
+	SetPressed(false);
 }
 

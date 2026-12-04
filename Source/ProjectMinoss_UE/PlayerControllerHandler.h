@@ -7,9 +7,11 @@
 #include "EnhancedInputComponent.h"
 #include "GameFramework/PlayerState.h"
 #include "InputAction.h"
+#include "HUDWidget.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/PlayerController.h"
 #include "PlayerControllerHandler.generated.h"
+class UHUDWidget;
 
 /**
  * 
@@ -35,10 +37,17 @@ protected:
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> PauseAction;
+	
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	TSubclassOf<UHUDWidget> HUDWidgetClass;
+
+	UPROPERTY()
+	TObjectPtr<UHUDWidget> HUDWidget;
 public:
 	APlayerControllerHandler();
 	UFUNCTION(BlueprintCallable,Category= "Pause")
 	void PauseSetup();
+	void ShowHUDMessage(const FText& Message, float Duration = 3.f);
 	
 private: 
 	UFUNCTION()

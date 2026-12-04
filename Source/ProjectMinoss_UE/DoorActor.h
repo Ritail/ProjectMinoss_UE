@@ -60,6 +60,10 @@ protected:
 	bool bIsPressurePlate = false;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly,SaveGame ,Category = "State")
 	bool bIsDoorController = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly,SaveGame ,Category = "State")
+	bool bIsOpenRotate = true;
+	UPROPERTY(EditAnywhere, Category = "State")
+	float OpenHeight = 250.f;
 	UPROPERTY(EditAnywhere,BlueprintReadOnly,SaveGame ,Category = "Key")
 	bool bIsUsedKey;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Key",
@@ -96,5 +100,6 @@ public:
 
 private:
 	float CurrentYaw = 0.f;
+	FVector ClosedLocation ;
 
 };

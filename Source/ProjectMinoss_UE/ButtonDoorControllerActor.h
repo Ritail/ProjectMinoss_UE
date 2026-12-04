@@ -4,7 +4,8 @@
 
 #include "CoreMinimal.h"
 #include "DoorActor.h"
-#include "ButtonActor.h"
+#include "Kismet/GameplayStatics.h"
+#include "PlayerControllerHandler.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
 #include "ButtonDoorControllerActor.generated.h"
@@ -19,12 +20,13 @@ class PROJECTMINOSS_UE_API AButtonDoorControllerActor : public AActor
 public:	
 	// Sets default values for this actor's properties
 	AButtonDoorControllerActor();
+	void CheckButtons(AButtonActor* PressedButton);
 
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 	
-	UPROPERTY(EditInstanceOnly, Category="Puzzle")
+	UPROPERTY(EditAnywhere, Category="Puzzle")
 	TArray<TObjectPtr<AButtonActor>> Buttons;
 
 	UPROPERTY(EditInstanceOnly, Category="Puzzle")
@@ -35,8 +37,8 @@ protected:
 	FGameplayTag ZoneId;
 
 private:
-	void CheckButtons();
 
+	int32 ButtonIndex = 0;
 	bool bDoorOpened = false;
 
 };

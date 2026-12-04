@@ -4,12 +4,14 @@
 
 #include "CoreMinimal.h"
 #include "Kismet/GameplayStatics.h"
+#include "NoiseMakerComponent.h"
 #include "GameFramework/Actor.h"
 #include "SaveableActor.h"
 #include "CrateActor.generated.h"
 
 class UStaticMeshComponent;
 class USoundBase;
+class UNoiseMakerComponent;
 
 UCLASS()
 class PROJECTMINOSS_UE_API ACrateActor : public AActor, public ISaveableActor
@@ -71,5 +73,4 @@ private:
 public:	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
-
 };

@@ -5,6 +5,7 @@
 
 #include "GeneratorPuzzleActor.h"
 #include "NoiseMakerComponent.h"
+#include "PlayerControllerHandler.h"
 #include "HealthComponent.h"
 
 namespace
@@ -117,6 +118,7 @@ void APlayerCharacterHandler::SetupPlayerInputComponent(UInputComponent* PlayerI
 		Input->BindAction(CrouchAction, ETriggerEvent::Triggered,this,&APlayerCharacterHandler::PlayerCrouch);
 		Input->BindAction(InteractAction, ETriggerEvent::Started,   this, &APlayerCharacterHandler::Interacte);
 		Input->BindAction(InteractAction, ETriggerEvent::Completed, this, &APlayerCharacterHandler::StopInteracte);
+		Input->BindAction(TestAcion,ETriggerEvent::Triggered,this,&APlayerCharacterHandler::DeathPlayer);
 		
 		if (SkillCheckAction)
 		{
@@ -410,11 +412,10 @@ void APlayerCharacterHandler::Grab()
 	
 	if (Target->GetMass() > MaxGrabMassKg)
 	{
-		if (GEngine)
+		if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(GetController()))
 		{
-			GEngine->AddOnScreenDebugMessage(-1, 2.f,
-
-			FColor::Orange, TEXT("Trop lourd"));
+			PC->ShowHUDMessage(FText::FromString(
+				FString::Printf(TEXT("Trop lourd"), 3.f)));
 		}
 		return;
 	}
@@ -436,17 +437,6 @@ void APlayerCharacterHandler::Grab()
 
 void APlayerCharacterHandler::Release()
 {
-	// UPrimitiveComponent* Held = PhysicsHandle->GetGrabbedComponent();
-	// if (!Held)
-	// {
-	// 	return;
-	// }
-	// PhysicsHandle->ReleaseComponent();
-	//
-	// Held->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
-	// Held->SetCollisionResponseToChannel(ECC_Interaction, ECR_Block);
-	// Held->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
-	
 	UPrimitiveComponent* Held = PhysicsHandle->GetGrabbedComponent();
 	if (!Held)
 	{
@@ -632,7 +622,23 @@ FText APlayerCharacterHandler::GetInteractionText() const
 
 void APlayerCharacterHandler::DeathPlayer()
 {
+	// Évite d'ajouter le widget plusieurs fois
+	if (DeathWidgetInstance || !DeathWidgetClass)
+	{
+		return;
+	}
 	
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+	
+	DeathWidgetInstance = CreateWidget<UUserWidget>(PC, DeathWidgetClass);
+	if (DeathWidgetInstance)
+	{
+		DeathWidgetInstance->AddToViewport();
+	}
 }
 
 UHealthComponent* APlayerCharacterHandler::GetHealth() const

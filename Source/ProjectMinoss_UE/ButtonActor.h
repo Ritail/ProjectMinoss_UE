@@ -4,14 +4,16 @@
 
 #include "CoreMinimal.h"
 #include "Interactable.h"
+#include "PushButtonDataAsset.h"
 #include "SaveableActor.h"
 #include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "ButtonActor.generated.h"
 class UBoxComponent;
 class UStaticMeshComponent;
-
-DECLARE_MULTICAST_DELEGATE(FOnButtonStateChanged);
+class AButtonDoorControllerActor;
+class UPushButtonDataAsset;
 
 UCLASS()
 class PROJECTMINOSS_UE_API AButtonActor : public AActor, public IInteractable, public ISaveableActor
@@ -22,6 +24,7 @@ public:
 	// Sets default values for this actor's properties
 	AButtonActor();
 	virtual void Interact_Implementation(AActor* InteractingActor) override;
+	virtual void OnConstruction(const FTransform& Transform) override;
 
 	// Sauvegarde : place le bouton sans animation et prévient le contrôleur de porte
 	virtual void OnAfterLoad_Implementation() override;
@@ -41,12 +44,21 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Button")
 	TObjectPtr<UBoxComponent> Trigger;
 	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Button")
+	TObjectPtr<UPushButtonDataAsset> ButtonData;
+	
+	UPROPERTY(VisibleAnywhere, Category = "State")
 	UPROPERTY(VisibleAnywhere, SaveGame, Category = "State")
 	bool bIsPressed = false;
 	UPROPERTY(EditAnywhere, Category = "State")
 	float PressedTranslate = 5.f;
 	UPROPERTY(EditAnywhere, Category = "State")
 	float PressedSpeed = 2.f;
+	
+	UPROPERTY(EditAnywhere, Category="Puzzle")
+	TObjectPtr<AButtonDoorControllerActor> Controller;
+
+	void ResetButton();
 
 protected:
 	// Called when the game starts or when spawned

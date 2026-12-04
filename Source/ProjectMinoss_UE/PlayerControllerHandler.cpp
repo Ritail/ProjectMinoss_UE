@@ -2,7 +2,6 @@
 
 
 #include "PlayerControllerHandler.h"
-
 #include "InventoryActorComponent.h"
 
 
@@ -47,48 +46,42 @@ void APlayerControllerHandler::BeginPlay()
 
 		Subsystem->AddMappingContext(DefaultMappingContext, 0);
 	}
+	
+	if (IsLocalController() && HUDWidgetClass)
+	{
+		HUDWidget = CreateWidget<UHUDWidget>(this, HUDWidgetClass);
+		if (HUDWidget)
+		{
+			HUDWidget->AddToViewport();
+		}
+	}
 }
 
 void APlayerControllerHandler::HandleKeyAdded(FGameplayTag KeyTag)
 {
-	if (GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Yellow,
-			FString::Printf(TEXT("Clé %s ramassée"), *KeyTag.ToString()));
-	}
+	ShowHUDMessage(FText::FromString(
+	FString::Printf(TEXT("Clé %s ramassée"), *KeyTag.ToString())), 3.f);
 }
 
 void APlayerControllerHandler::HandleKeyUsed(FGameplayTag KeyTag)
 {
-	if (GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
-			FString::Printf(TEXT("Clé %s utilisée !"), *KeyTag.ToString()));
-	}
+	ShowHUDMessage(FText::FromString(
+	FString::Printf(TEXT("Clé %s utilisée !"), *KeyTag.ToString())), 3.f);
 }
 
 void APlayerControllerHandler::PauseSetup()
 {
 	const bool bPaused = !IsPaused();
 	SetPause(bPaused);
-	// if (IsPaused())
-	// {
-	// 	GEngine->RemoveOnScreenDebugMessage(1);
-	// 	SetPause(false);
-	// }
-	// else
-	// {
-	// 	GEngine->AddOnScreenDebugMessage(
-	// 		1,
-	// 		30.0f,
-	// 		FColor::Green,
-	// 		TEXT("Jeu en pause - Appuyez sur P pour reprendre")
-	// 	);
-	//
-	// 	SetPause(true);
-	// }
-	
 	OnPauseChanged(bPaused);
+}
+
+void APlayerControllerHandler::ShowHUDMessage(const FText& Message, float Duration)
+{
+	if (HUDWidget)
+	{
+		HUDWidget->ShowMessage(Message, Duration);
+	}
 }
 
 void APlayerControllerHandler::SetupInputComponent()

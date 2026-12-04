@@ -62,6 +62,12 @@ void ADoorActor::BeginPlay()
 		this,
 		&ADoorActor::OnInteractionTriggerEnd
 	);
+
+
+	if (!bIsOpenRotate)
+	{
+		ClosedLocation = Hinge->GetRelativeLocation();
+	}
 }
 
 // Called every frame
@@ -69,15 +75,40 @@ void ADoorActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	// Rapproche CurrentYaw de sa cible un peu plus à chaque frame
-	const float TargetYaw = bIsOpen ? OpenAngle : 0.f;
-	// Interpolation de rotation avec un smooth à l'arrêt
-	CurrentYaw = FMath::FInterpTo(CurrentYaw, TargetYaw, DeltaTime,
+	if (bIsOpenRotate)
+	{
+		// Rapproche CurrentYaw de sa cible un peu plus à chaque frame
+		const float TargetYaw = bIsOpen ? OpenAngle : 0.f;
+		// Interpolation de rotation avec un smooth à l'arrêt
+		CurrentYaw = FMath::FInterpTo(CurrentYaw, TargetYaw, DeltaTime,
 
-	OpenSpeed);
+		OpenSpeed);
 
-	// FRotator(Pitch, Yaw, Roll) : on tourne autour de Z
-	Hinge->SetRelativeRotation(FRotator(0.f, CurrentYaw, 0.f));
+		// FRotator(Pitch, Yaw, Roll) : on tourne autour de Z
+		Hinge->SetRelativeRotation(FRotator(0.f, CurrentYaw, 0.f));
+	}
+	else
+	{
+		const float TargetZ = bIsOpen ? OpenHeight : 0.f;
+		const FVector TargetLocation = ClosedLocation + FVector(0.f, 0.f, TargetZ);
+
+		// Interpolation avec un smooth à l'arrêt
+		const FVector NewLocation = FMath::VInterpTo(
+			Hinge->GetRelativeLocation(),
+			TargetLocation,
+			DeltaTime,
+			OpenSpeed
+		);
+
+		Hinge->SetRelativeLocation(NewLocation);
+
+		// Assez proche : on cale la porte sur la cible et on s'arrête
+		if (FVector::DistSquared(NewLocation, TargetLocation) < 1.f)
+		{
+			Hinge->SetRelativeLocation(TargetLocation);
+		}
+	}
+	
 }
 
 void ADoorActor::Interact_Implementation(AActor* InteractingActor)
@@ -118,6 +149,10 @@ void ADoorActor::Interact_Implementation(AActor* InteractingActor)
 
 FText ADoorActor::GetInteractionText_Implementation() const
 {
+	if (bOpensWithKey && bIsOpen)
+	{
+		return FText::FromString("");
+	}
 	if (RequiredKey.IsValid())
 	{
 		if (!bIsOpen)
@@ -126,13 +161,19 @@ FText ADoorActor::GetInteractionText_Implementation() const
 			FText::FromString(TEXT("Verrouillée ({0})")),
 			 FText::FromName(RequiredKey.GetTagLeafName()));
 		}
-
-		return FText::FromString(TEXT("Fermer"));
 	}
 
 	if (bIsPressurePlate)
 	{
 		return FText::FromString(bIsOpen ? TEXT("Fermer") : TEXT("Verrouillée par une plaque"));
+	}
+
+	if (bIsDoorController)
+	{
+		if (!bIsOpen)
+		{
+			return FText::FromString(TEXT("Verrouillée par des Buttons"));
+		}
 	}
 	
 	return FText::FromString(bIsOpen ? TEXT("Fermer") : TEXT("Ouvrir"));

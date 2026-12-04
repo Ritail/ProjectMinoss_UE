@@ -56,6 +56,7 @@ void ACrateActor::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 			FVector2D(0.2f, 1.f), Impulse);
 		
 		UGameplayStatics::PlaySoundAtLocation(this, ImpactSound,Hit.ImpactPoint, Volume);
+		
 
 		LastSoundTime = Now;
 	}
