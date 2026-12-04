@@ -109,6 +109,8 @@ The controller also exposes `CanSeeTarget()`, a cached boolean that decorators a
 
 ### 4.5 Noise
 
+This is an overview. For the full API, the exact code to add and debugging tips, see [section 9, Noise system reference](#9-noise-system-reference).
+
 **NoiseQueue.h / .cpp.** A plain C++ struct with no UObjects, timers, or world access, so it can be unit tested. It holds noise records, each with a location, an instigator, and a timestamp. `Push` adds a record and purges expired ones. `ShouldTrigger` is true when the record count reaches the threshold. The file also contains an automation test named `ProjectMinoss.NoiseQueue`, which checks the threshold and expiry behavior. It runs from the Session Frontend or the editor test window.
 
 **NoiseQueueComponent.h / .cpp.** The Unreal wrapper around the pure queue. It lives on the controller, is created in the controller's constructor, and ticks every 0.25 seconds to purge expired noise. When a noise is pushed, it broadcasts the new investigate location. If the threshold is reached, it clears the queue, marks itself overloaded, and broadcasts `OnNoiseOverload`. When the last record expires, it broadcasts an invalid investigate location so stale noise cannot pull the enemy. `Clear` is used by the reset sequence and by Summon forced noises. Every noise counts as one record, whatever its loudness. `bOverloaded` is informational only: noises keep being queued during an overload, so continuous noise can re-trigger and refresh it.
@@ -179,11 +181,7 @@ The old `AEnemyGameMode` and `ALoanGameModeBase` files are empty stubs that can 
 
 **TestCharacter.h / .cpp.** A minimal test player that implements `IKillable` and the team interface (team 1, the player team) and emits footstep noise on a timer while it moves. Its footsteps use `UPawnNoiseEmitterComponent::MakeNoise`, which feeds the old PawnSensing system, not AI Perception. See section 7.
 
-**PressurePlateControllerActor.h / .cpp.** Groups pressure plates into one puzzle. It listens to each plate's `OnStateChanged`, and the first time all plates are pressed together it completes its `ZoneId`. Plates expose `IsPressed` and `OnStateChanged` for it. It does not save anything itself: once the zone is completed, the zone subsystem and the save file hold that fact.
-
-**ButtonDoorControllerActor.h / .cpp.** Opens its door and completes its `ZoneId` when all its buttons are pressed.
-
-**GeneratorPuzzleActor.h / .cpp.** A puzzle actor with a repair skill check. When the repair reaches 100% it completes its `ZoneId`. A failed check reports a noise at the generator with `FailNoiseLoudness` (1.0) and `FailNoiseRange` (3000), blaming the repairing player as the instigator.
+**GeneratorPuzzleActor.h / .cpp.** A puzzle actor with a repair skill check. A failed check reports a noise at the generator with `FailNoiseLoudness` (1.0) and `FailNoiseRange` (3000), blaming the repairing player as the instigator.
 
 ### 4.10 Module and build files
 
@@ -408,15 +406,11 @@ Every branch that changes state needs the Update State Tag service, because the 
 
 ### 6.13 Complete zones during play
 
-Each puzzle completes its zone itself by calling `MarkZoneCompleted` on the zone subsystem with its zone's tag. Set the tag per instance in the level, in the puzzle's **Zone Id** property, using one of the tags from the zone list in Enemy Game Settings (`Puzzle.Generator`, `Puzzle.PressurePlate`, `Puzzle.Switches`). The patrol points of that area must carry the same tag. Leaving Zone Id empty means the puzzle completes nothing.
-
-- **Generator** (`AGeneratorPuzzleActor`): completes its zone when its repair reaches 100%. One generator is one zone.
-- **Buttons** (`AButtonDoorControllerActor`): completes its zone when all its buttons are pressed. Buttons cannot be released, so this happens once. The door is optional.
-- **Pressure plates** (`APressurePlateControllerActor`): place one controller per puzzle and add its plates to **Plates**. The zone is completed the first time every plate is pressed at the same time, and stays completed if crates are removed later. Each plate still opens and closes its own Target Door as before.
-
-Completing a zone cannot be undone. Blueprints can call `MarkZoneCompleted` too, since it is BlueprintCallable. To test without solving a puzzle, use the console command `Debug_CompleteZone Puzzle.Generator`.
+Anything in the level that solves a puzzle should call `MarkZoneCompleted` on the zone subsystem with the zone's tag. Blueprints can call the same function, since it is exposed as BlueprintCallable.
 
 ### 6.14 Make objects noisy
+
+For the C++ version and every setting explained, see [9.3](#93-tutorial-add-the-component-to-a-c-actor) and [9.8](#98-unoisemakercomponent).
 
 Any actor whose root component is a physics-simulating primitive can make noise when it is hit or shoved.
 
@@ -485,7 +479,7 @@ These items come from reading the source. Each is a point where the code behaves
 
 **The overload flag is cleared when overload ends, but nothing reads it.** `UNoiseQueueComponent` sets `bOverloaded` on trigger, and the controller calls `ClearOverloadFlag()` when SoundOverload is removed. `PushNoise` never checks it, so noises keep filling the queue during an overload. Continuous noise, such as footsteps, re-triggers the overload every three noises and refreshes its timer, so the hunt does not end while the player keeps moving within range. The trigger also invalidates the investigate point, so the enemy does not walk to the noise that caused an overload after the chase ends.
 
-**Player footsteps do not reach AI Perception yet.** `ATestCharacter` emits footsteps through `UPawnNoiseEmitterComponent::MakeNoise`, which only feeds the old PawnSensing system, and its `FootstepMaxRange` property is unused. `APlayerCharacterHandler`, the real player, emits no footsteps at all. Until one of them reports noise as described in 6.11, the only player noise the enemy hears is a failed generator check and objects blamed on the player.
+**Player footsteps do not reach AI Perception yet.** The code to add is in [9.6](#96-tutorial-player-footsteps). `ATestCharacter` emits footsteps through `UPawnNoiseEmitterComponent::MakeNoise`, which only feeds the old PawnSensing system, and its `FootstepMaxRange` property is unused. `APlayerCharacterHandler`, the real player, emits no footsteps at all. Until one of them reports noise as described in 6.11, the only player noise the enemy hears is a failed generator check and objects blamed on the player.
 
 **Investigations can be abandoned before arrival.** The noise queue clears `InvestigateLocation` four seconds after the last noise, and the Investigate branch aborts when the key is cleared. At the 200 cm/s walk speed the enemy covers about 800 cm in that time, but it can hear 2500 cm away, so a single distant noise is often dropped mid-walk. Forced noises and noises that reach the overload threshold from an object are not affected, because the controller writes those points itself.
 
@@ -520,3 +514,602 @@ These items come from reading the source. Each is a point where the code behaves
 ## 8. What lives outside the source code
 
 Three kinds of content are needed to run the system and are not stored in the source code. First, the behavior tree and Blackboard assets, described in section 6 as an inferred layout. Second, the Blueprint classes for the enemy, the player, and the game mode, with their component setup and any overrides of `ResetPlayerAndWorld`. Third, the DefaultGame.ini or other config that holds the enemy game settings, the zone list and the patrol settings. The Noise Maker components placed on props, with their thresholds, sounds and attribution, also live in Blueprints and level instances rather than in code. Adding these three pieces to the team's repository closes most of the gaps a new developer would otherwise hit. The design document referenced in the comments would add the rationale behind the design choices.
+
+## 9. Noise system reference
+
+This section is the coder's reference for everything that makes or hears noise. It is organised like a class reference: tutorials first, with the exact lines to add, then one page per class with its properties, methods and events. Values in `code` are the C++ defaults; where the project overrides one in `DefaultGame.ini`, the project value is given too.
+
+---
+
+### 9.1 How noise travels
+
+```
+ EMITTERS                                   CHANNEL                         RECEIVER (AEnemyAIController)
+ ────────                                   ───────                         ─────────────────────────────
+ UNoiseMakerComponent (impact/scrape/manual) ┐
+ Player footsteps (ReportNoiseEvent)         ├─► AI Perception, Hearing ──► HandleTargetPerceptionUpdated
+ Any code calling ReportNoiseEvent           ┘   (range = HearingRange          │
+                                                  × Loudness, no walls)         ▼
+                                                                         UNoiseQueueComponent::PushNoise
+                                                                             │            │
+                                                                  newest noise│            │3 noises in window
+                                                                             ▼            ▼
+                                                              InvestigateLocation   HandleNoiseOverload
+                                                                (Investigate branch)  ├─ killable source → SoundOverload hunt
+                                                                                       └─ object source  → investigate spot
+
+ UNoiseMakerComponent::ForceNoiseOnAllEnemies ─────────────(no perception)────────► HearForcedNoise
+ (puzzles, scripted scenes, generator failure)                                      → protected InvestigateLocation
+```
+
+There are two channels and they never mix:
+
+- **Heard noise** goes through Unreal's hearing sense. It has a range, it can be missed, and it feeds the noise queue (investigate, then overload).
+- **Forced noise** is a direct call on every enemy controller. Every enemy gets it, whatever the distance, and the point it sets cannot be moved by heard noise until the enemy has been there.
+
+> **Note:** a noise only exists for the enemy if it is *reported*. Playing a sound with `UGameplayStatics::PlaySoundAtLocation` is not enough, and neither is `UPawnNoiseEmitterComponent::MakeNoise`, which feeds the old PawnSensing system and never reaches AI Perception.
+
+---
+
+### 9.2 Tutorial: make an object noisy in Blueprint
+
+No code needed. This works on any actor whose **root component** is a physics-simulating primitive (a static mesh with Simulate Physics on).
+
+1. Open the actor's Blueprint and click **Add → Noise Maker**.
+2. In the component's details, choose an **Attribution**:
+   - **Self**: the object is the noise source. The enemy investigates but never hunts the player because of it. Use for thrown distractions.
+   - **Last Handler**: the player who held, threw or bumped it in the last 5 s is blamed. Use for clumsiness.
+3. Optionally set **Impact Sound** and **Scrape Sound**. The component plays them for the player at the same time as it reports the noise to the enemy.
+4. Tick **Draw Debug**, press Play, drop and push the object. Each noise draws a sphere of the distance it carries (cyan: blamed on the object; orange: blamed on the player).
+5. Tune **Min Impact Speed** until setting the object down gently is silent and a real drop is not.
+
+To make noise from a Blueprint event (a lever, a creaking door), call **Make Noise Here** on the component:
+
+```
+Event Interact ──► Noise Maker ▸ Make Noise Here (Loudness = 0.6, Sound = SFX_Creak)
+```
+
+---
+
+### 9.3 Tutorial: add the component to a C++ actor
+
+This is exactly how `ACrateActor` does it. Four additions.
+
+**1. Header: include and member** (`MyProp.h`)
+
+```cpp
+#include "NoiseMakerComponent.h"
+
+// inside the class, protected or public:
+UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Noise")
+TObjectPtr<UNoiseMakerComponent> Noise;
+```
+
+**2. Constructor: create it and set defaults** (`MyProp.cpp`)
+
+```cpp
+AMyProp::AMyProp()
+{
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	SetRootComponent(Mesh);                       // the noisy body MUST be the root
+	Mesh->SetSimulatePhysics(true);
+	Mesh->SetNotifyRigidBodyCollision(true);      // optional: the component also turns this on
+
+	Noise = CreateDefaultSubobject<UNoiseMakerComponent>(TEXT("Noise"));
+	Noise->MinImpactSpeed  = 150.f;               // cm/s of impact before anything is heard
+	Noise->LoudImpactSpeed = 2000.f;              // cm/s for full loudness
+	Noise->Attribution     = ENoiseAttribution::LastHandler;
+}
+```
+
+**3. Nothing to bind.** The component finds the root primitive in its own `BeginPlay` and listens to its hits. Impact and scrape noise work from here.
+
+**4. Optional: hand it a sound the actor already owns** (`BeginPlay`)
+
+```cpp
+void AMyProp::BeginPlay()
+{
+	Super::BeginPlay();
+	if (Noise && !Noise->ImpactSound)
+	{
+		Noise->ImpactSound = ImpactSound;   // one sound system: the component plays it with the noise
+	}
+}
+```
+
+> **Warning:** do not also play the impact sound yourself in an `OnComponentHit` handler, or it plays twice.
+
+> **Note:** if the actor can be destroyed by an impact (a fragile crate), report the noise yourself just before `Destroy()`. The component may not get the same hit event first:
+> ```cpp
+> if (Noise) { Noise->MakeNoiseHere(1.f, ImpactSound); }
+> Destroy();
+> ```
+
+---
+
+### 9.4 Tutorial: one-off noises from code
+
+**With a Noise Maker on the actor** (cooldown, debug sphere, sound and `OnNoiseMade` included):
+
+```cpp
+// At the actor's location, loudness 0.6, with a sound
+Noise->MakeNoiseHere(0.6f, CreakSound);
+
+// At another location (the impact point of a projectile, the end of a lever...)
+Noise->MakeNoiseAt(HitLocation, 1.f);
+```
+
+**Without a component**, report straight to the hearing sense. Add `#include "Perception/AISense_Hearing.h"` (the module already depends on `AIModule`):
+
+```cpp
+UAISense_Hearing::ReportNoiseEvent(
+	this,                 // world context
+	GetActorLocation(),   // where the noise is
+	0.6f,                 // loudness: carries EnemyHearingRange × 0.6
+	this,                 // instigator: who the enemy blames. Never pass nullptr.
+	0.f,                  // max range: 0 = no extra cap
+	NAME_None);           // optional tag
+```
+
+Pass the player as the instigator if the enemy should hunt the player when enough of these pile up. Pass the object itself if it should only investigate.
+
+---
+
+### 9.5 Tutorial: forced (global) noises
+
+A forced noise reaches every enemy in the level, whatever the distance. Use it for puzzle events and scripted scenes.
+
+**C++**, exactly as `AGeneratorPuzzleActor::ApplyFailure` does it:
+
+```cpp
+#include "NoiseMakerComponent.h"   // also brings EForcedNoiseMode
+
+// Every enemy investigates the generator once nothing more urgent is running
+UNoiseMakerComponent::ForceNoiseOnAllEnemies(this, GetActorLocation(), EForcedNoiseMode::Investigate);
+
+// Every enemy drops its chase/search and comes now, with a sound played once at the spot
+UNoiseMakerComponent::ForceNoiseOnAllEnemies(this, AlarmLocation, EForcedNoiseMode::Summon, AlarmSound);
+```
+
+Make the mode a designer setting rather than hard-coding it:
+
+```cpp
+// .h
+UPROPERTY(EditAnywhere, Category = "Noise")
+EForcedNoiseMode FailNoiseMode = EForcedNoiseMode::Investigate;
+
+// .cpp
+UNoiseMakerComponent::ForceNoiseOnAllEnemies(this, GetActorLocation(), FailNoiseMode);
+```
+
+**Blueprint:** the node **Force Noise On All Enemies** is static and can be called from any Blueprint, including the level script. **Force Noise Here** does the same from a Noise Maker component at its owner's location.
+
+> **Note:** the point a forced noise sets is protected. Heard noises cannot move or expire it until the Investigate branch reaches it and clears `InvestigateLocation`. A second forced noise replaces it.
+
+---
+
+### 9.6 Tutorial: player footsteps
+
+The player does not emit footsteps yet. These are the lines to add to `APlayerCharacterHandler`.
+
+**PlayerCharacterHandler.h**, in the protected section:
+
+```cpp
+// --- Noise : pas ---
+UPROPERTY(EditAnywhere, Category = "Noise", meta = (ClampMin = "0.05", Units = "s"))
+float FootstepInterval = 0.4f;
+
+UPROPERTY(EditAnywhere, Category = "Noise", meta = (ClampMin = "0"))
+float WalkFootstepLoudness = 0.4f;     // 0.4 × 2500 = heard within 10 m
+
+UPROPERTY(EditAnywhere, Category = "Noise", meta = (ClampMin = "0"))
+float RunFootstepLoudness = 1.f;       // full hearing range
+
+UPROPERTY(EditAnywhere, Category = "Noise", meta = (ClampMin = "0"))
+float CrouchFootstepLoudness = 0.f;    // 0 = silent
+
+FTimerHandle FootstepTimer;
+void EmitFootstep();
+```
+
+**PlayerCharacterHandler.cpp**, the include, then `BeginPlay`, then the function:
+
+```cpp
+#include "Perception/AISense_Hearing.h"
+
+void APlayerCharacterHandler::BeginPlay()
+{
+	Super::BeginPlay();
+	// ... existing code ...
+	GetWorldTimerManager().SetTimer(FootstepTimer, this,
+		&APlayerCharacterHandler::EmitFootstep, FootstepInterval, /*bLoop=*/true);
+}
+
+void APlayerCharacterHandler::EmitFootstep()
+{
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move || !Move->IsMovingOnGround() || GetVelocity().Size2D() < 10.f || bMovementLocked)
+	{
+		return;
+	}
+
+	const float Loudness = bIsCrouched                ? CrouchFootstepLoudness
+	                     : (Move->MaxWalkSpeed > 300.f) ? RunFootstepLoudness
+	                                                    : WalkFootstepLoudness;
+	if (Loudness <= 0.f)
+	{
+		return;
+	}
+
+	// The player is the instigator: enough steps in the window start a SoundOverload hunt
+	UAISense_Hearing::ReportNoiseEvent(this, GetActorLocation(), Loudness, this);
+}
+```
+
+> **Warning:** every step is one record in the noise queue. The overload fires at `NoiseThreshold` (3) noises inside `NoiseWindowSeconds` (8 s in this project). At one step every 0.4 s, three steps within hearing range start a hunt. Keep walking loudness low, raise `FootstepInterval`, or raise the threshold.
+
+For steps synced to animation instead of a timer, call `EmitFootstep()` from an Anim Notify on the foot-plant frames and drop the timer.
+
+---
+
+### 9.7 Tutorial: reacting to noise
+
+**When an object makes noise** (VFX, UI, a dust puff), bind `OnNoiseMade`. In C++ the handler must be a `UFUNCTION`:
+
+```cpp
+// .h
+UFUNCTION()
+void HandleNoiseMade(FVector Location, float Loudness, AActor* NoiseInstigator);
+
+// .cpp, BeginPlay
+Noise->OnNoiseMade.AddDynamic(this, &AMyProp::HandleNoiseMade);
+```
+
+In Blueprint, select the component and click **+** next to **On Noise Made**.
+
+**When the enemy is on a forced point**, check `AEnemyAIController::HasForcedInvestigation()`, for example to play a different bark.
+
+---
+
+### 9.8 UNoiseMakerComponent
+
+**Inherits:** `UActorComponent` < `UObject`
+**Header:** `NoiseMakerComponent.h`
+**Used by:** `ACrateActor` (built in), any Blueprint (**Add → Noise Maker**)
+
+Gives any actor the ability to make noise the enemy can hear.
+
+#### Description
+
+Reports noises to AI Perception's hearing sense with `UAISense_Hearing::ReportNoiseEvent`. It makes noise in three ways: **impact** (the root primitive is hit hard enough), **scrape** (the root primitive slides on a surface) and **manual** (`MakeNoiseHere`, `MakeNoiseAt`). Every noise goes through one internal path that applies the cooldown, plays the optional sound, reports the noise, fires `OnNoiseMade` and draws the debug sphere.
+
+Loudness scales the enemy's hearing range: a noise of loudness `L` carries about `EnemyHearingRange × L`. Walls do not block it.
+
+The component also hosts the static entry point for **forced noises**, `ForceNoiseOnAllEnemies`.
+
+#### Properties
+
+| Type | Name | Default |
+|---|---|---|
+| float | MaxRange | `0.0` |
+| ENoiseAttribution | Attribution | `Self` |
+| float | HandlerMemorySeconds | `5.0` |
+| FName | NoiseTag | `None` |
+| float | NoiseCooldown | `0.25` |
+| bool | bNoiseOnImpact | `true` |
+| float | MinImpactSpeed | `150.0` |
+| float | LoudImpactSpeed | `800.0` |
+| float | QuietImpactLoudness | `0.2` |
+| float | LoudImpactLoudness | `1.0` |
+| USoundBase* | ImpactSound | `null` |
+| bool | bNoiseOnScrape | `true` |
+| float | MinScrapeSpeed | `60.0` |
+| float | ScrapeLoudness | `0.35` |
+| float | ScrapeInterval | `0.5` |
+| USoundBase* | ScrapeSound | `null` |
+| bool | bDrawDebug | `false` |
+
+#### Methods
+
+| Returns | Signature |
+|---|---|
+| void | MakeNoiseHere(float Loudness = 1.0, USoundBase* Sound = nullptr) |
+| void | MakeNoiseAt(FVector Location, float Loudness = 1.0, USoundBase* Sound = nullptr) |
+| int32 | **static** ForceNoiseOnAllEnemies(UObject* WorldContextObject, FVector Location, EForcedNoiseMode Mode = Investigate, USoundBase* Sound = nullptr) |
+| int32 | ForceNoiseHere(EForcedNoiseMode Mode = Investigate, USoundBase* Sound = nullptr) |
+| void | SetLastHandler(AActor* Handler) |
+| AActor* | GetNoiseInstigator() const |
+
+#### Events
+
+**OnNoiseMade**(FVector Location, float Loudness, AActor* NoiseInstigator)
+Fires every time the component reports a noise to the AI, after the cooldown check. Not fired for forced noises.
+
+#### Property descriptions
+
+---
+
+float **MaxRange** = `0.0`
+
+Extra range cap in cm, passed to `ReportNoiseEvent`. `0` means no cap beyond the hearing range scaled by loudness.
+
+---
+
+ENoiseAttribution **Attribution** = `Self`
+
+Who the enemy blames. Only matters for `SoundOverload`, which hunts the source: with `Self`, an overload caused by this object makes the enemy investigate instead. See [ENoiseAttribution](#912-enumerations).
+
+---
+
+float **HandlerMemorySeconds** = `5.0`
+
+With `LastHandler` attribution: how long after the player last grabbed, released, threw or bumped the object it is still blamed. Hidden unless Attribution is `LastHandler`.
+
+---
+
+FName **NoiseTag** = `None`
+
+Tag passed with every noise event. The enemy currently ignores it. It is there for custom hearing logic.
+
+---
+
+float **NoiseCooldown** = `0.25`
+
+Minimum seconds between two noises from this component, so a crash with many contact points is one noise. Shared by impact, scrape and manual noise.
+
+---
+
+bool **bNoiseOnImpact** = `true`
+
+Listen to the root primitive's hits.
+
+---
+
+float **MinImpactSpeed** = `150.0`
+
+Change in speed (cm/s) a hit must cause to be heard, computed as `|NormalImpulse| / Mass`. Mass-independent, so one value works for a bottle and a crate. Resting contacts stay near 0.
+
+---
+
+float **LoudImpactSpeed** = `800.0`
+
+Change in speed (cm/s) at which an impact reaches `LoudImpactLoudness`. Loudness and sound volume scale linearly between the two speeds. `ACrateActor` sets `2000`.
+
+---
+
+float **QuietImpactLoudness** = `0.2` / float **LoudImpactLoudness** = `1.0`
+
+Loudness of the softest and hardest audible impacts.
+
+---
+
+USoundBase* **ImpactSound** = `null`
+
+Played at the impact point, volume from 0.2 to 1.0 with the impact's strength. Leave empty if the owner plays its own.
+
+---
+
+bool **bNoiseOnScrape** = `true`
+
+Make noise while the body slides on a surface. Enables a 0.1 s component tick, off when the root is not a primitive.
+
+---
+
+float **MinScrapeSpeed** = `60.0`
+
+Horizontal speed (cm/s) above which sliding counts. "On a surface" means a hit in the last 0.2 s, or a line trace finds ground just under the body's bounds, so a thrown object in the air is not scraping.
+
+---
+
+float **ScrapeLoudness** = `0.35` / float **ScrapeInterval** = `0.5`
+
+Loudness of each scrape noise, and seconds between two of them while sliding.
+
+---
+
+USoundBase* **ScrapeSound** = `null`
+
+Played with each scrape noise. Volume scales with the slide speed.
+
+---
+
+bool **bDrawDebug** = `false`
+
+Draws a 1.5 s sphere of radius `EnemyHearingRange × Loudness` (capped by `MaxRange`) and a label with the loudness and instigator. Cyan: blamed on the object. Orange: blamed on someone else.
+
+#### Method descriptions
+
+---
+
+void **MakeNoiseHere**(float Loudness = 1.0, USoundBase* Sound = nullptr)
+
+Reports a noise at the owner's location. Same rules as impacts: cooldown, sound, `OnNoiseMade`, debug.
+
+---
+
+void **MakeNoiseAt**(FVector Location, float Loudness = 1.0, USoundBase* Sound = nullptr)
+
+Same as `MakeNoiseHere` at a given world location.
+
+---
+
+int32 **ForceNoiseOnAllEnemies**(UObject* WorldContextObject, FVector Location, EForcedNoiseMode Mode = Investigate, USoundBase* Sound = nullptr) **static**
+
+Calls `AEnemyAIController::HearForcedNoise(Location, Mode)` on every enemy controller in the world, plays `Sound` once at `Location` if given, and returns how many enemies were told. Skips hearing and the noise queue entirely. With the console variable `ai.Noise.DebugForced 1`, draws a magenta marker at the location.
+
+---
+
+int32 **ForceNoiseHere**(EForcedNoiseMode Mode = Investigate, USoundBase* Sound = nullptr)
+
+`ForceNoiseOnAllEnemies` at the owner's location.
+
+---
+
+void **SetLastHandler**(AActor* Handler)
+
+Records who touched the object last, for `LastHandler` attribution. `APlayerCharacterHandler` calls it on grab, release and throw. A player-controlled pawn bumping the object sets it automatically.
+
+---
+
+AActor* **GetNoiseInstigator**() const
+
+The actor that would be reported right now: the last handler if attribution allows and memory has not run out, otherwise the owner. Never null while the owner exists, because the perception system keys stimuli by source actor.
+
+---
+
+### 9.9 AEnemyAIController (noise members)
+
+**Inherits:** `AAIController` < `AController` < `AActor`
+**Header:** `EnemyAIController.h`
+
+The enemy's brain. This page lists only what concerns noise.
+
+#### Methods
+
+| Returns | Signature |
+|---|---|
+| void | HearForcedNoise(FVector Location, EForcedNoiseMode Mode = Investigate) |
+| bool | HasForcedInvestigation() const |
+
+#### Method descriptions
+
+---
+
+void **HearForcedNoise**(FVector Location, EForcedNoiseMode Mode = Investigate) *BlueprintCallable*
+
+Writes `Location` into the `InvestigateLocation` Blackboard key and protects it. With `Summon`, first removes `SoundOverload`, forgets and clears the target, clears `LastKnownLocation` and empties the noise queue, so nothing outranks the Investigate branch. If the player is still in view, sight re-acquires them on its next update. Usually called through `UNoiseMakerComponent::ForceNoiseOnAllEnemies`.
+
+---
+
+bool **HasForcedInvestigation**() const *BlueprintPure*
+
+True while a forced noise owns `InvestigateLocation`. Becomes false when anything clears the key: the Investigate branch's Clear Blackboard Key task, or a reset.
+
+#### Internal behaviour (C++ only)
+
+- `HandleTargetPerceptionUpdated`: a successfully sensed hearing stimulus caches its location in `LastHeardNoiseLocation`, then calls `NoiseQueueComp->PushNoise(Stimulus.StimulusLocation, Actor)`. The stimulus actor is the noise's **instigator**, not the object that made it.
+- `HandleInvestigateLocationChanged`: mirrors the queue's newest location into `InvestigateLocation`, unless a forced noise owns it.
+- `HandleNoiseOverload(Instigator)`: if the instigator is killable, applies `State.Buff.SoundOverload` for `NoiseOverloadSeconds` (Refresh policy) and targets it. If not, sends the enemy to investigate `LastHeardNoiseLocation`.
+
+---
+
+### 9.10 UNoiseQueueComponent
+
+**Inherits:** `UActorComponent` < `UObject`
+**Header:** `NoiseQueueComponent.h`
+**Owned by:** `AEnemyAIController` (created in its constructor). C++ only, not exposed to Blueprint.
+
+A sliding window of recent heard noises.
+
+#### Description
+
+Every heard noise becomes one record. Records older than `NoiseWindowSeconds` are purged on push and on a 0.25 s tick. The newest record's location is published as the place to investigate. When the number of records reaches `NoiseThreshold`, the queue empties itself and fires `OnNoiseOverload` with the newest record's instigator. Loudness is not stored: every noise counts as one.
+
+#### Methods
+
+| Returns | Signature |
+|---|---|
+| void | PushNoise(const FVector& Location, AActor* Instigator) |
+| void | Clear() |
+| void | ClearOverloadFlag() |
+| int32 | GetQueueSize() const |
+| bool | IsOverloaded() const |
+
+#### Events (native multicast)
+
+**OnInvestigateLocationChanged**(FVector Location, bool bValid)
+Fires only when the investigate point actually changes. `bValid = false` when the last record expires.
+
+**OnNoiseOverload**(AActor* Instigator)
+Fires when the window reaches the threshold, after the queue has been emptied.
+
+#### Method descriptions
+
+---
+
+void **PushNoise**(const FVector& Location, AActor* Instigator)
+
+Adds a record at the current world time, purges old ones, publishes the newest location and evaluates the threshold. Can fire `OnNoiseOverload` synchronously.
+
+---
+
+void **Clear**()
+
+Empties the queue, invalidates the investigate point and clears the overload flag. Used by reset and by Summon forced noises.
+
+---
+
+void **ClearOverloadFlag**() / bool **IsOverloaded**() const
+
+The flag is set on trigger and cleared by the controller when SoundOverload ends. Nothing reads it: noises keep queueing during an overload, so continuous noise can re-trigger and refresh it.
+
+---
+
+### 9.11 FNoiseQueue and FNoiseRecord
+
+**Header:** `NoiseQueue.h`. Plain C++ structs (no `UObject`, no world), covered by the automation test `ProjectMinoss.NoiseQueue`.
+
+| Member | Description |
+|---|---|
+| `FNoiseRecord::Location` | Where the noise was heard. |
+| `FNoiseRecord::Instigator` | Weak pointer to the blamed actor. |
+| `FNoiseRecord::TimeStamp` | World time of the push. |
+| `Configure(int32 Threshold, double WindowSeconds)` | Set from Enemy Game Settings in the component's `BeginPlay`. |
+| `Push(const FNoiseRecord&, double Now)` | Purges, then appends. |
+| `PurgeExpired(double Now)` | Removes records older than the window. A record exactly at the window edge is kept. |
+| `ShouldTrigger()` | `Num() >= Threshold`. |
+| `Latest()` | Newest record or `nullptr`. |
+
+---
+
+### 9.12 Enumerations
+
+**EForcedNoiseMode** (`NoiseTypes.h`, BlueprintType)
+
+| Value | Effect |
+|---|---|
+| `Investigate` | Sets the protected investigate point. A chase or search in progress finishes first. |
+| `Summon` | Drops SoundOverload, the target and the search point, then investigates at once. |
+
+**ENoiseAttribution** (`NoiseMakerComponent.h`, BlueprintType)
+
+| Value | Effect |
+|---|---|
+| `Self` | The object is the instigator. An overload it causes leads to an investigation, never a hunt. |
+| `LastHandler` | The last player to touch the object within `HandlerMemorySeconds` is the instigator, otherwise the object. |
+
+---
+
+### 9.13 Settings: Enemy Game Settings
+
+**Project Settings → Game → Enemy Game Settings.** Stored in `Config/DefaultGame.ini` under `[/Script/ProjectMinoss_UE.EnemyGameSettings]`. Read in C++ with `UEnemyGameSettings::Get()`, in Blueprint with **Get Enemy Game Settings**.
+
+| Type | Name | C++ default | Project value | Description |
+|---|---|---|---|---|
+| float | EnemyHearingRange | `2500.0` | `2500.0` | Hearing radius (cm) at loudness 1. Applied to the perception config on possession. |
+| int32 | NoiseThreshold | `3` | `3` | Heard noises within the window that trigger an overload. |
+| float | NoiseWindowSeconds | `4.0` | **`8.0`** | Lifetime of a record in the queue, and how long an investigate point from heard noise survives. |
+| float | NoiseOverloadSeconds | `6.0` | `6.0` | Duration of `State.Buff.SoundOverload`. Refreshed by each new overload. |
+
+Related identifiers:
+
+| Kind | Name |
+|---|---|
+| Blackboard key | `InvestigateLocation` (Vector), see `BBKeys::InvestigateLocation` |
+| Status tag | `State.Buff.SoundOverload`, see `EnemyTags::Status_SoundOverload` |
+| State tag | `AI.State.Investigate`, see `EnemyTags::State_Investigate` |
+| Console variable | `ai.Noise.DebugForced` (0/1) |
+
+---
+
+### 9.14 Debugging noise
+
+| Symptom | Check |
+|---|---|
+| Nothing is heard at all | Gameplay Debugger (`'` key) → Perception category: do hearing stimuli appear? If not, the emitter is not *reporting* (see the note in 9.1). |
+| An object never makes noise | Its root component must be the simulating primitive. The Output Log warns `root is not a primitive` otherwise. |
+| A drop is silent | Lower `MinImpactSpeed`. Turn on `bDrawDebug` to see every reported noise. |
+| Objects are heard through the whole map | Loudness × 2500 cm is large. Lower the loudness or set `MaxRange`. Walls never block hearing. |
+| The enemy walks to a noise then turns back | Heard-noise investigate points expire after `NoiseWindowSeconds`. Use a forced noise for points that must be reached. |
+| The enemy ignores nearby noises | It may be on a forced point (`HasForcedInvestigation()` is true) or chasing, both of which outrank Investigate. |
+| Forced noise lands somewhere unexpected | `ai.Noise.DebugForced 1` draws a magenta marker for 3 s at each forced noise. |
