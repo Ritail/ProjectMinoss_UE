@@ -92,6 +92,10 @@ class PROJECTMINOSS_UE_API AEnemyAIController : public AAIController
 	/** True for actors implementing IKillable in C++ or in Blueprint (Cast<IKillable> misses the latter). */
 	static bool IsKillable(const AActor* Actor);
 
+	/** Nearest walkable navmesh point to a noise. Noise sources often sit inside a mesh that cuts the
+	 *  navmesh (generator, crate); aiming at them makes Move To fail at once and the branch loop. */
+	FVector ProjectToNavigation(const FVector& Location) const;
+
 	/** Set by HearForcedNoise. Cleared when InvestigateLocation is cleared, whoever clears it. */
 	bool bForcedInvestigation = false;
 

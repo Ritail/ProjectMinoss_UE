@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "Interactable.h"
 #include "NoiseMakerComponent.h"
+#include "NoiseTypes.h"
 #include "SaveableActor.h"
 #include "GameplayTagContainer.h"
 #include "GeneratorPuzzleActor.generated.h"
@@ -144,13 +145,11 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Generator|Feedback")
 	TObjectPtr<USoundBase> FailSound;
 
-	/** Intensité du bruit envoyé à l'IA (AI Perception / Hearing). */
-	UPROPERTY(EditAnywhere, Category = "Generator|Feedback", meta = (ClampMin = "0.0"))
-	float FailNoiseLoudness = 1.f;
-
-	/** Portée max du bruit pour l'IA (0 = illimitée, gérée par la config Hearing de l'IA). */
-	UPROPERTY(EditAnywhere, Category = "Generator|Feedback", meta = (ClampMin = "0.0"))
-	float FailNoiseRange = 3000.f;
+	/** Un échec fait un bruit global : tous les ennemis l'entendent, où qu'ils soient.
+	 *  Investigate : l'ennemi vient au générateur dès qu'il n'a rien de plus urgent (poursuite, recherche).
+	 *  Summon : il abandonne tout et vient tout de suite. */
+	UPROPERTY(EditAnywhere, Category = "Generator|Feedback")
+	EForcedNoiseMode FailNoiseMode = EForcedNoiseMode::Investigate;
 
 	// ---------- Puzzle ----------
 	/** Zone complétée quand ce générateur est réparé (Rage, patrouille, sauvegarde). Vide : aucune zone. */

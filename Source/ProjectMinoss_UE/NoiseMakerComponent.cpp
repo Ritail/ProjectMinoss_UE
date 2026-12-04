@@ -86,6 +86,15 @@ int32 UNoiseMakerComponent::ForceNoiseOnAllEnemies(UObject* WorldContextObject, 
 		++Count;
 	}
 
+	// Always logged: forced noises are rare and scripted, so the trace is worth having
+	UE_LOG(LogTemp, Log, TEXT("[Noise] Forced noise (%s) from %s at %s -> %d enemy controller(s)"),
+		Mode == EForcedNoiseMode::Summon ? TEXT("Summon") : TEXT("Investigate"),
+		*GetNameSafe(WorldContextObject), *Location.ToCompactString(), Count);
+	if (Count == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Noise] No AEnemyAIController in the world: nobody heard the forced noise."));
+	}
+
 #if ENABLE_DRAW_DEBUG
 	if (CVarDebugForcedNoise.GetValueOnGameThread())
 	{

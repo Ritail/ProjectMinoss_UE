@@ -15,6 +15,7 @@
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "Perception/AIPerceptionComponent.h"
+#include "NavigationSystem.h"
 #include "Perception/AISenseConfig_Sight.h"
 #include "Perception/AISenseConfig_Hearing.h"
 #include "Perception/AISense_Sight.h"
@@ -483,7 +484,7 @@ void AEnemyAIController::HandleNoiseOverload(AActor* MyInstigator)
         UBlackboardComponent* BB = GetBlackboardComponent();
         if (BB && !bForcedInvestigation)
         {
-            BB->SetValueAsVector(BBKeys::InvestigateLocation, LastHeardNoiseLocation);
+            BB->SetValueAsVector(BBKeys::InvestigateLocation, ProjectToNavigation(LastHeardNoiseLocation));
         }
         return;
     }
@@ -508,7 +509,7 @@ void AEnemyAIController::HandleInvestigateLocationChanged(FVector Location, bool
 
     if (bValid)
     {
-        BB->SetValueAsVector(BBKeys::InvestigateLocation, Location);
+        BB->SetValueAsVector(BBKeys::InvestigateLocation, ProjectToNavigation(Location));
     }
     else
     {
@@ -516,12 +517,40 @@ void AEnemyAIController::HandleInvestigateLocationChanged(FVector Location, bool
     }
 }
 
+FVector AEnemyAIController::ProjectToNavigation(const FVector& Location) const
+{
+    // Search box around the noise: wide enough to step out of a generator or a stack of crates,
+    // tall enough to find the floor under a noise made at waist height.
+    static const FVector SearchExtent(400.f, 400.f, 300.f);
+
+    if (const UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+    {
+        FNavLocation OnNavmesh;
+        if (NavSys->ProjectPointToNavigation(Location, OnNavmesh, SearchExtent))
+        {
+            return OnNavmesh.Location;
+        }
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[Noise] No navmesh within reach of %s: the enemy may not be able to get there."),
+        *Location.ToCompactString());
+    return Location;
+}
+
 // --- Forced (scripted) noise ---
 
 void AEnemyAIController::HearForcedNoise(FVector Location, EForcedNoiseMode Mode)
 {
     UBlackboardComponent* BB = GetBlackboardComponent();
-    if (!BB) return;
+    if (!BB)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Noise] %s got a forced noise but has no Blackboard (tree not running?)."), *GetName());
+        return;
+    }
+    UE_LOG(LogTemp, Log, TEXT("[Noise] %s heard forced noise at %s: InvestigateLocation set (pursuing: %s, search point: %s)."),
+        *GetName(), *Location.ToCompactString(),
+        IsPursuing() ? TEXT("yes") : TEXT("no"),
+        BB->IsVectorValueSet(BBKeys::LastKnownLocation) ? TEXT("yes") : TEXT("no"));
 
     if (Mode == EForcedNoiseMode::Summon)
     {
@@ -556,7 +585,21 @@ void AEnemyAIController::HearForcedNoise(FVector Location, EForcedNoiseMode Mode
 
     // Flag first, then the key: the observer sees a set value and leaves the flag alone.
     bForcedInvestigation = true;
-    BB->SetValueAsVector(BBKeys::InvestigateLocation, Location);
+    const FVector Reachable = ProjectToNavigation(Location);
+    BB->SetValueAsVector(BBKeys::InvestigateLocation, Reachable);
+    UE_LOG(LogTemp, Log, TEXT("[Noise] %s walks to %s (nearest navmesh point)."), *GetName(), *Reachable.ToCompactString());
+
+    // Re-evaluate the tree now, so the Investigate branch starts without waiting for the current
+    // patrol step to finish, whatever Observer Aborts the Investigate decorator uses.
+    // Not while chasing or searching: those branches outrank Investigate anyway, and restarting
+    // would cancel a kill in progress. (Summon has already cleared both above.)
+    if (!IsPursuing() && !BB->IsVectorValueSet(BBKeys::LastKnownLocation))
+    {
+        if (UBehaviorTreeComponent* BTComp = Cast<UBehaviorTreeComponent>(BrainComponent))
+        {
+            BTComp->RestartTree();
+        }
+    }
 }
 
 EBlackboardNotificationResult AEnemyAIController::OnInvestigateKeyChanged(

@@ -245,12 +245,11 @@ void AGeneratorPuzzleActor::ApplyFailure()
 	if (FailSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, FailSound, GetActorLocation());
-		UAISense_Hearing::ReportNoiseEvent(this,this->GetTransform().GetLocation(),1,this,0);
 	}
 
-	// Bruit "gameplay" pour l'IA (AIPerceptionComponent + AISenseConfig_Hearing)
-	UAISense_Hearing::ReportNoiseEvent(
-		this, GetActorLocation(), FailNoiseLoudness, Repairer.Get(), FailNoiseRange);
+	// Bruit global pour l'IA : ignore la distance, les murs et la portée d'écoute.
+	// Le point est protégé : les autres bruits ne peuvent pas le déplacer avant que l'ennemi y soit allé.
+	UNoiseMakerComponent::ForceNoiseOnAllEnemies(this, GetActorLocation(), FailNoiseMode);
 }
 
 // ============================================================

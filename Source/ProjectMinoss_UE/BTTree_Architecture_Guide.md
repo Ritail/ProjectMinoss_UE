@@ -181,7 +181,7 @@ The old `AEnemyGameMode` and `ALoanGameModeBase` files are empty stubs that can 
 
 **TestCharacter.h / .cpp.** A minimal test player that implements `IKillable` and the team interface (team 1, the player team) and emits footstep noise on a timer while it moves. Its footsteps use `UPawnNoiseEmitterComponent::MakeNoise`, which feeds the old PawnSensing system, not AI Perception. See section 7.
 
-**GeneratorPuzzleActor.h / .cpp.** A puzzle actor with a repair skill check. A failed check reports a noise at the generator with `FailNoiseLoudness` (1.0) and `FailNoiseRange` (3000), blaming the repairing player as the instigator.
+**GeneratorPuzzleActor.h / .cpp.** A puzzle actor with a repair skill check. A failed check makes a global forced noise at the generator with `UNoiseMakerComponent::ForceNoiseOnAllEnemies`, so every enemy hears it wherever it is. `FailNoiseMode` chooses Investigate (the default: the enemy comes once nothing more urgent is running) or Summon (it drops everything and comes now).
 
 ### 4.10 Module and build files
 
@@ -483,7 +483,7 @@ These items come from reading the source. Each is a point where the code behaves
 
 **Investigations can be abandoned before arrival.** The noise queue clears `InvestigateLocation` four seconds after the last noise, and the Investigate branch aborts when the key is cleared. At the 200 cm/s walk speed the enemy covers about 800 cm in that time, but it can hear 2500 cm away, so a single distant noise is often dropped mid-walk. Forced noises and noises that reach the overload threshold from an object are not affected, because the controller writes those points itself.
 
-**Loudness only affects range.** The queue counts every noise as one record, so a quiet scrape and a generator failure weigh the same towards an overload. Loudness only changes how far the noise carries. `FailNoiseRange` on the generator (3000) has no effect with the default hearing range of 2500.
+**Loudness only affects range.** The queue counts every noise as one record, so a quiet scrape and a generator failure weigh the same towards an overload. Loudness only changes how far the noise carries.
 
 **Hearing goes through walls.** Unreal's hearing sense has no occlusion. A noise within range is heard even on the other side of a wall.
 

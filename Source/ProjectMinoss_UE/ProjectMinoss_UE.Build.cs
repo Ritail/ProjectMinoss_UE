@@ -18,7 +18,9 @@ public class ProjectMinoss_UE : ModuleRules
 			// AI headers (AIController, BehaviorTree, Blackboard, Perception) and
 			// the GameplayTasks module that the behavior tree depends on.
 			"AIModule",
-			"GameplayTasks"
+			"GameplayTasks",
+			// Navmesh queries (noise points projected onto walkable ground)
+			"NavigationSystem"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput" });
