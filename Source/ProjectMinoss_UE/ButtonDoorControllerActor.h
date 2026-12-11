@@ -45,5 +45,8 @@ private:
 
 	UPROPERTY(SaveGame)
 	bool bDoorOpened = false;
+	
+	UPROPERTY()
+	UGameplayStatics* PlayerController;
 
 };

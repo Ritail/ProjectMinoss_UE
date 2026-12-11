@@ -16,6 +16,8 @@ void AButtonDoorControllerActor::BeginPlay()
 {
 	Super::BeginPlay();
 	ButtonIndex = 0;
+	
+	PlayerController -> GetPlayerController(this, 0);
 }
 
 void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
@@ -39,8 +41,7 @@ void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
 				Door->Open();
 			}
 			
-			if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(
-		UGameplayStatics::GetPlayerController(this, 0)))
+			if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(PlayerController))
 			{
 				PC->ShowHUDMessage(FText::FromString(TEXT("Tache Termine")), 3.f);
 			}
@@ -58,8 +59,7 @@ void AButtonDoorControllerActor::CheckButtons(AButtonActor* PressedButton)
 	else
 	{
 		PressedButton->ResetButton();
-		if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(
-		UGameplayStatics::GetPlayerController(this, 0)))
+		if (APlayerControllerHandler* PC = Cast<APlayerControllerHandler>(PlayerController))
 		{
 			PC->ShowHUDMessage(FText::FromString(TEXT("Pas le bon ordre de Button")), 3.f);
 		}
