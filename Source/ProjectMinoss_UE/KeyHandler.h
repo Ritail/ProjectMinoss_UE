@@ -40,7 +40,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Key")
 	TObjectPtr<UBoxComponent> Trigger;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Key")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key")
 	TObjectPtr<UKeyDataAsset> KeyData;
 
 public:	

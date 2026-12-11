@@ -56,24 +56,24 @@ protected:
 	bool bOpensWithKey = false;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly,SaveGame ,Category = "State")
 	bool bIsOpen = false;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly,SaveGame ,Category = "State")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite,SaveGame ,Category = "State")
 	bool bIsPressurePlate = false;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly,SaveGame ,Category = "State")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite,SaveGame ,Category = "State")
 	bool bIsDoorController = false;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly,SaveGame ,Category = "State")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite,SaveGame ,Category = "State")
 	bool bIsOpenRotate = true;
 	UPROPERTY(EditAnywhere, Category = "State")
 	float OpenHeight = 250.f;
 	UPROPERTY(EditAnywhere,BlueprintReadOnly,SaveGame ,Category = "Key")
 	bool bIsUsedKey;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Key",
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key",
 	meta = (EditCondition = "bIsUsedKey", EditConditionHides))
 	TObjectPtr<UKeyDataAsset> KeyData;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Key",
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key",
 	meta = (EditCondition = "bIsUsedKey", EditConditionHides))
 	FGameplayTag RequiredKey;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "TextDoor")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "TextDoor")
 	UTextRenderComponent* InteractionText;
 
 public:	

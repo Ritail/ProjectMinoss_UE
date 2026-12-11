@@ -24,6 +24,7 @@ UBTDecorator_ChaseGate::UBTDecorator_ChaseGate()
 bool UBTDecorator_ChaseGate::CalculateRawConditionValue(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory) const
 {
 	const AEnemyAIController* AIC = Cast<AEnemyAIController>(OwnerComp.GetAIOwner());
+	if (!AIC) return false;
 	return AIC && AIC->IsPursuing();
 }
 

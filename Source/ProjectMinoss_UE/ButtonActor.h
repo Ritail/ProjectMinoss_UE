@@ -43,7 +43,7 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Button")
 	TObjectPtr<UBoxComponent> Trigger;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Button")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button")
 	TObjectPtr<UPushButtonDataAsset> ButtonData;
 	
 	UPROPERTY(VisibleAnywhere, SaveGame, Category = "State")
