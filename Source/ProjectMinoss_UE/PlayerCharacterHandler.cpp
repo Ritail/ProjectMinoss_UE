@@ -126,41 +126,19 @@ void APlayerCharacterHandler::SetupPlayerInputComponent(UInputComponent* PlayerI
 		if (SkillCheckAction)
 		{
 			Input->BindAction(SkillCheckAction, ETriggerEvent::Started, this, &APlayerCharacterHandler::SubmitSkillCheck);
-		}
-		else
-		{
-			UE_LOGFMT(LogTemp, Error, "{0} : SkillCheckAction non assignée", GetName());
-		}
+		}
 		
 		if (GrabAction)
 		{
 			// Started : un seul appel par clic
 			Input->BindAction(GrabAction, ETriggerEvent::Started, this, &APlayerCharacterHandler::Grab);
-		}
-		else
-		{
-
-			UE_LOGFMT(LogTemp, Error, "{0} : GrabAction non assignée",
-
-			GetName());
-		}
+		}
 		if (ThrowAction)
 		{
 
 			Input->BindAction(ThrowAction, ETriggerEvent::Started, this,&APlayerCharacterHandler::Throw);
-		}
-		else
-		{
-
-			UE_LOGFMT(LogTemp, Error, "{0} : ThrowAction non assignée",
-
-			GetName());
-		}
-	}
-	else
-	{
-		UE_LOGFMT(LogTemp, Warning, "Don't IMC");
-	}
+		}
+	}
 }
 
 void APlayerCharacterHandler::PlayerMovement(const FInputActionValue& Value)

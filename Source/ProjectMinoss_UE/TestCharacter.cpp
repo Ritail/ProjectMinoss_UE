@@ -139,7 +139,6 @@ void ATestCharacter::HandleDied(AActor* /*Killer*/)
 {
     // Stop the timer immediately so a dead player doesn't keep feeding the noise queue.
     GetWorldTimerManager().ClearTimer(FootstepTimer);
-    GEngine->AddOnScreenDebugMessage(-1, 15.0f, FColor::Red, "You Died");
 }
 
 void ATestCharacter::HandleRevived()

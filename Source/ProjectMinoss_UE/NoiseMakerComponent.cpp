@@ -34,12 +34,6 @@ void UNoiseMakerComponent::BeginPlay()
 		B->SetNotifyRigidBodyCollision(true);
 		B->OnComponentHit.AddUniqueDynamic(this, &UNoiseMakerComponent::HandleHit);
 	}
-	else if (bNoiseOnImpact || bNoiseOnScrape)
-	{
-		UE_LOG(LogTemp, Warning,
-			TEXT("NoiseMakerComponent on %s: root is not a primitive, so impact/scrape noise is off. Manual noise still works."),
-			*GetNameSafe(GetOwner()));
-	}
 
 	SetComponentTickEnabled(bNoiseOnScrape && Body.IsValid());
 }
@@ -84,15 +78,6 @@ int32 UNoiseMakerComponent::ForceNoiseOnAllEnemies(UObject* WorldContextObject, 
 	{
 		It->HearForcedNoise(Location, Mode);
 		++Count;
-	}
-
-	// Always logged: forced noises are rare and scripted, so the trace is worth having
-	UE_LOG(LogTemp, Log, TEXT("[Noise] Forced noise (%s) from %s at %s -> %d enemy controller(s)"),
-		Mode == EForcedNoiseMode::Summon ? TEXT("Summon") : TEXT("Investigate"),
-		*GetNameSafe(WorldContextObject), *Location.ToCompactString(), Count);
-	if (Count == 0)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Noise] No AEnemyAIController in the world: nobody heard the forced noise."));
 	}
 
 #if ENABLE_DRAW_DEBUG

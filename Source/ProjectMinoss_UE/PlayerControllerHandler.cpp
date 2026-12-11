@@ -18,12 +18,7 @@ void APlayerControllerHandler::BeginPlay()
 	{
 		Inventory->OnKeyAdded.AddDynamic(this,&APlayerControllerHandler::HandleKeyAdded);
 		Inventory->OnKeyUsed.AddDynamic(this,&APlayerControllerHandler::HandleKeyUsed);
-	}
-	else
-	{
-
-		UE_LOGFMT(LogTemp, Warning, "{0} : pas d'inventaire sur le PlayerState", GetName());
-	}
+	}
 	
 	if (!IsLocalController())
 	{
@@ -34,7 +29,6 @@ void APlayerControllerHandler::BeginPlay()
 	if (!DefaultMappingContext)
 	{
 
-		UE_LOGFMT(LogTemp, Error, "{0} : DefaultMappingContext non assigné", GetName());
 		return;
 	}
 	

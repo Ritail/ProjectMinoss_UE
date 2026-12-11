@@ -69,9 +69,6 @@ void AKeyHandler::Interact_Implementation(AActor* InteractingActor)
 
 	if (!Inventory)
 	{
-		UE_LOGFMT(LogTemp, Warning, "{0} : {1} n'a pas d'inventaire",
-
-		GetName(), GetNameSafe(InteractingActor));
 
 		return;
 	}

@@ -192,8 +192,6 @@ bool UPatrolRouteComponent::UpdatePlayerFocus(const UPuzzleZoneSubsystem* Zones)
     if (FocusMajor != Previous)
     {
         bFocusJustStarted = (FocusMajor != nullptr);
-        UE_LOG(LogTemp, Log, TEXT("%s patrol focus: %s"),
-            *GetNameSafe(GetOwner()), FocusMajor ? *FocusMajor->GetName() : TEXT("none (normal route)"));
         return true;
     }
     return false;

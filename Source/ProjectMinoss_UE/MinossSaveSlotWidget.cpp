@@ -27,8 +27,8 @@ void UMinossSaveSlotWidget::Setup(const FMinossSaveSlotInfo& Info)
 void UMinossSaveSlotWidget::HandleClicked()
 {
 	UMinossSaveSubsystem* Saves = GetGameInstance()->GetSubsystem<UMinossSaveSubsystem>();
-	if (Saves && !Saves->LoadFromSlot(SlotName))
+	if (Saves)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Chargement impossible : %s"), *SlotName);
+		Saves->LoadFromSlot(SlotName);
 	}
 }

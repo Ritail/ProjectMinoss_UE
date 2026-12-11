@@ -75,7 +75,6 @@ void AEnemyAIController::OnPossess(APawn* InPawn)
     UBlackboardComponent* BBComp = nullptr;
     if (!UseBlackboard(BlackboardAsset, BBComp))
     {
-        UE_LOG(LogTemp, Error, TEXT("EnemyAIController: UseBlackboard failed"));
         return;
     }
     if (ensureMsgf(BehaviorTreeAsset, TEXT("BehaviorTreeAsset missing on %s"), *GetName()))
@@ -532,8 +531,6 @@ FVector AEnemyAIController::ProjectToNavigation(const FVector& Location) const
         }
     }
 
-    UE_LOG(LogTemp, Warning, TEXT("[Noise] No navmesh within reach of %s: the enemy may not be able to get there."),
-        *Location.ToCompactString());
     return Location;
 }
 
@@ -544,13 +541,8 @@ void AEnemyAIController::HearForcedNoise(FVector Location, EForcedNoiseMode Mode
     UBlackboardComponent* BB = GetBlackboardComponent();
     if (!BB)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[Noise] %s got a forced noise but has no Blackboard (tree not running?)."), *GetName());
         return;
     }
-    UE_LOG(LogTemp, Log, TEXT("[Noise] %s heard forced noise at %s: InvestigateLocation set (pursuing: %s, search point: %s)."),
-        *GetName(), *Location.ToCompactString(),
-        IsPursuing() ? TEXT("yes") : TEXT("no"),
-        BB->IsVectorValueSet(BBKeys::LastKnownLocation) ? TEXT("yes") : TEXT("no"));
 
     if (Mode == EForcedNoiseMode::Summon)
     {
@@ -587,7 +579,6 @@ void AEnemyAIController::HearForcedNoise(FVector Location, EForcedNoiseMode Mode
     bForcedInvestigation = true;
     const FVector Reachable = ProjectToNavigation(Location);
     BB->SetValueAsVector(BBKeys::InvestigateLocation, Reachable);
-    UE_LOG(LogTemp, Log, TEXT("[Noise] %s walks to %s (nearest navmesh point)."), *GetName(), *Reachable.ToCompactString());
 
     // Re-evaluate the tree now, so the Investigate branch starts without waiting for the current
     // patrol step to finish, whatever Observer Aborts the Investigate decorator uses.

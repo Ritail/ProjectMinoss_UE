@@ -13,7 +13,6 @@
 #include "GameplayTagContainer.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/Pawn.h"
-#include "Logging/StructuredLog.h"
 
 AMinossGameMode::AMinossGameMode()
 {
@@ -36,11 +35,7 @@ void AMinossGameMode::StartPlay()
     if (ALoanGameStateBase* RunState = GetRunState())
     {
         RunState->StartRun();
-    }
-    else
-    {
-        UE_LOGFMT(LogTemp, Error, "{0}: Game State Class is not ALoanGameStateBase, the run cannot start.", GetName());
-    }
+    }
 
     // Player death (from AEnemyGameMode). SetPlayerDefaults normally did this already;
     // this catches a pawn placed in the level and possessed without going through RestartPlayer.
@@ -79,14 +74,7 @@ void AMinossGameMode::BindPlayerDeath(APawn* PlayerPawn)
     {
         // AddUnique: safe to call from both SetPlayerDefaults and StartPlay.
         Health->OnDied.AddUniqueDynamic(this, &AMinossGameMode::HandlePlayerDied);
-    }
-    else
-    {
-        UE_LOGFMT(LogTemp, Warning,
-            "AMinossGameMode: player pawn '{0}' has no UHealthComponent, so player death will not "
-            "trigger a reset. Add UHealthComponent and implement IKillable::Kill to call Health->Die().",
-            PlayerPawn->GetName());
-    }
+    }
 }
 
 void AMinossGameMode::HandlePlayerDied(AActor* /*Killer*/)
@@ -204,11 +192,8 @@ void AMinossGameMode::Debug_CompleteZone(FName ZoneTagName)
     const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(ZoneTagName, /*ErrorIfNotFound=*/false);
     if (!Tag.IsValid())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[Debug] Unknown zone tag: %s"), *ZoneTagName.ToString());
         return;
     }
 
     Zones->MarkZoneCompleted(Tag);
-    UE_LOG(LogTemp, Log, TEXT("[Debug] Completed zone %s. Completed: %d / %d"),
-        *ZoneTagName.ToString(), Zones->GetCompletedCount(), Zones->GetTotalZoneCount());
 }
